@@ -471,7 +471,7 @@ describe("AC-4 versioning and trusted replay", () => {
       ...(cyclePlan.intervene ?? []).map((id): V2AgendaIssue => ({ id: `${id}-issue`, responsibleOfficer: "political", recommendedOrderId: `${id}-hold`, authoredOrders: [{ id: `${id}-hold` }, { id }], mayDefer: false })),
     ];
   };
-  const agendaProvider = (state: V2Session["state"]) => agendaFor(state.cycle);
+  const agendaProvider = (state: Pick<V2Session["state"], "cycle">) => agendaFor(state.cycle);
 
   function buildSession(cycles: number): V2Session {
     const ravellan = { posture: "testing", preparation: "none", observations: [] } as const;

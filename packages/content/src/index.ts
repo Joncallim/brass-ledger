@@ -1,3 +1,5 @@
+export { resolveKestrelContent } from "./v2-kestrel-content";
+export { kestrelAgendaContent } from "./v2-kestrel-agenda";
 export { kestrelCollectionModel, kestrelCollectionModelDigest } from "./v2-kestrel-collection";
 export { kestrelHqBeliefModelV1, kestrelHqBeliefModelDigest, v2EvidenceDefinitionMap, allEvidenceDefinitionIds } from "./v2-kestrel-hq-belief";
 export { soloScenario } from "./scenario";

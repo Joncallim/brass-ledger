@@ -745,3 +745,39 @@ export const v2AttributionAvailabilitySchema = z.union([
   v2HqPublicCaseBasisSchema,
 ]);
 export type V2AttributionAvailability = z.infer<typeof v2AttributionAvailabilitySchema>;
+
+export type V2StaffCourse = Readonly<{
+  id: string;
+  supports?: readonly V2StandingIntent["mainPriority"][];
+  crossesBoundary?: readonly V2StandingIntent["redLine"][];
+  style?: V2StandingIntent["defaultStyle"];
+  costs?: readonly V2StandingIntent["toleratedCost"][];
+  requiresIntervention?: true;
+}>;
+
+export type V2StaffIssue = Readonly<{
+  id: string;
+  officer: V2Officer;
+  courses: readonly V2StaffCourse[];
+  professionalOrder: readonly string[];
+}>;
+
+export type V2KestrelReassurancePolicy = "repair-only" | "accessible";
+
+export type V2KestrelAgendaContent = Readonly<Record<1 | 2 | 3 | 4 | 5, readonly V2StaffIssue[]>>;
+
+export type V2StaffReason =
+  | { kind: "boundary" | "no-clean-option"; value: V2StandingIntent["redLine"] }
+  | { kind: "priority"; value: V2StandingIntent["mainPriority"] }
+  | { kind: "style"; value: V2StandingIntent["defaultStyle"] }
+  | { kind: "tolerated-cost"; value: V2StandingIntent["toleratedCost"] }
+  | { kind: "commitment-breach"; value: "consultation-promise" | "liaison-obligation" }
+  | { kind: "commitment" | "professional-tie" | "staff-baseline" | "immediate-authority" | "unilateral-tempo" | "authority-fallback" | "warning-boundary-tension" };
+
+export type V2StaffAdvice = Readonly<{
+  issueId: string;
+  responsibleOfficer: V2Officer;
+  recommendedOrderId: string;
+  reasons: readonly V2StaffReason[];
+  dissent?: Readonly<{ officer: "intelligence"; reason: "conflicted-assessment"; preferredOrderId: "hold-reserve" }>;
+}>;

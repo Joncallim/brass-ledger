@@ -1,7 +1,7 @@
 # Story 002: Lattice capability and collection tasks (#102)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
@@ -35,10 +35,10 @@ implementer plus an independent determinism/replay reviewer.
 
 *From the brief's Features item 6, made concrete by contract 26:*
 
-- [ ] **AC-1**: Lattice matures only on the exact C1→C3 investment schedule (26 §2); any missed scheduled advance makes maturity unreachable, and an unreachable Lattice produces no C4/C5 task.
-- [ ] **AC-2**: When operational, HQ selects exactly one unused target in C4 and a different unused target in C5 by the 26 §4 default order (exact for all three priorities; IDs `landing-force-staging`, `auxiliary-tasking`, `operational-sequence`); leaving it untouched executes HQ's selection; retargeting costs zero normal interventions; no-task, repeated target, more than one target per cycle and a C6 target are rejected.
-- [ ] **AC-3**: A C4 task yields its result at C5 and a C5 task yields its result in the C6 pre-manifestation window, produced only as occurrences of predeclared #100 definitions through the `kestrel-collection-v1` mappings; varying only hidden posture with authorised facts fixed gives equal results; focused staging collection never consumes the landing question.
-- [ ] **AC-4**: The persisted V2 prototype version advances exactly once from the #101 version and earlier payloads are rejected without migration; trusted replay recomputes task/result state and rejects every 26 §16 case (operational with no target while unused targets exist, repeated target, more than one target per cycle, C6 target, result before due cycle, result inconsistent with authorised facts, tampered task/result origin, duplicate occurrence, result overriding #100 semantics); no HQ belief is persisted; V1 unchanged.
+- [x] **AC-1**: Lattice matures only on the exact C1→C3 investment schedule (26 §2); any missed scheduled advance makes maturity unreachable, and an unreachable Lattice produces no C4/C5 task.
+- [x] **AC-2**: When operational, HQ selects exactly one unused target in C4 and a different unused target in C5 by the 26 §4 default order (exact for all three priorities; IDs `landing-force-staging`, `auxiliary-tasking`, `operational-sequence`); leaving it untouched executes HQ's selection; retargeting costs zero normal interventions; no-task, repeated target, more than one target per cycle and a C6 target are rejected.
+- [x] **AC-3**: A C4 task yields its result at C5 and a C5 task yields its result in the C6 pre-manifestation window, produced only as occurrences of predeclared #100 definitions through the `kestrel-collection-v1` mappings; varying only hidden posture with authorised facts fixed gives equal results; focused staging collection never consumes the landing question.
+- [x] **AC-4**: The persisted V2 prototype version advances exactly once from the #101 version and earlier payloads are rejected without migration; trusted replay recomputes task/result state and rejects every 26 §16 case (operational with no target while unused targets exist, repeated target, more than one target per cycle, C6 target, result before due cycle, result inconsistent with authorised facts, tampered task/result origin, duplicate occurrence, result overriding #100 semantics); no HQ belief is persisted; V1 unchanged.
 
 ---
 
@@ -107,7 +107,7 @@ implementer plus an independent determinism/replay reviewer.
 **Story Type**: Integration
 **Required evidence**: `packages/sim/src/v2-lattice.test.ts`, the production state-space comparison, independent determinism and replay review, and the repository gate.
 
-**Status**: Local collection and state-space tests passed, including the 138 focused-positive landing cases. Independent replay review cleared. Hosted CI remains part of closure.
+**Status**: Local collection and state-space tests passed, including the 138 focused-positive landing cases. Independent replay review cleared. Both hosted core verify jobs passed at `c8ce1c2`. The separate map-room prototype browser jobs were still running at closeout.
 
 ---
 

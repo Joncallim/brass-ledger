@@ -1,13 +1,13 @@
 # Story 003: Staff recommendation and dissent (#98)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: Ready
+> **Status**: In Progress
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: M
 > **Build step**: core
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: —
+> **Last Updated**: 2026-12-10
 
 ## Context
 
@@ -52,7 +52,8 @@ determinism/replay reviewer.
 
 **Open (escalate, do not invent):**
 - **C5 Operations/Political dissent is not authored** in 36 or 39 (24 says "where authored"). It is excluded from this story: a product decision for the owner.
-- 36 §6 says Intelligence "may" dissent at C3; 24 requires the C3 disagreement. Assert its existence, not its exact copy. If the reserve red line removes forward-reserve, the dissent condition is undefined: escalate.
+- **Resolved (D54):** Intelligence stays silent when Operations recommends Hold because of the protected reserve boundary. When Operations recommends forward preparation under the conflicted assessment, Intelligence recommends Hold as dissent.
+- **Product decision required:** 36 §6 limits C3 reassurance to materially relevant states. 25 grants consent recovery when uneasy or conditional. 37A also gives reassurance a detectable unity signal, even when consent cannot improve. Select whether that signal warrants the issue for an already-cooperative partner. The live content resolver requires an explicit policy.
 
 ---
 
@@ -103,7 +104,7 @@ determinism/replay reviewer.
 **Story Type**: Logic
 **Required evidence**: `packages/sim/src/v2-recommendation.test.ts` (Vitest), passing; plus the repository gate.
 
-**Status**: [ ] Not yet created
+**Status**: Recommendation and replay tests cover all 81 intent combinations across three opening postures, C3 dissent, warning and attribution, and trust rejection. Selecting canonical C3 reassurance applicability remains the release blocker.
 
 ---
 

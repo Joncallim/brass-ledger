@@ -1,3 +1,5 @@
+export { createKestrelAgendaProvider, deriveKestrelStaffAdvice } from "./v2-recommendation";
+export type { V2KestrelRecommendationContent } from "./v2-recommendation";
 export { getV2LatticeTargets } from "./v2-lattice";
 /**
  * Brass Ledger Simulation Engine
@@ -88,7 +90,8 @@ export * from "./v2-consequences.js";
 export { deriveV2BaseHqBeliefAtCycle, deriveV2CurrentHqBelief, deriveV2HqBeliefHistory } from "./v2-hq-belief";
 // V2VerifiedProjectionContext is not constructible from outside the package.
 // Use validateV2ReplayAndCreateContext from ./v2.js to obtain one.
-export type { V2VerifiedProjectionContext } from "./v2-hq-verified-context";
+export { getV2AgendaPublicState } from "./v2-hq-verified-context";
+export type { V2AgendaPublicState, V2VerifiedProjectionContext } from "./v2-hq-verified-context";
 // Internal types exported for type reference only (not constructible)
 export type { V2ResolvedEvidenceDef, V2EvidenceOccurrence, V2OccurrenceOrigin, V2PreviousSnapshotState } from "./v2-hq-belief-core";
 import {

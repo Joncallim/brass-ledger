@@ -39,7 +39,7 @@ function fixture(priority: V2StandingIntent["mainPriority"] = "beacon-security",
   const actionLedger: V2Session["actionLedger"] = [];
   let state = initialState;
   const push = (entry: V2Session["actionLedger"][number]) => { actionLedger.push(entry); state = entry.postState; };
-  const agenda = (current: V2Session["state"]): V2AgendaIssue[] => {
+  const agenda = (current: Pick<V2Session["state"], "cycle"> & { campaign: Pick<V2Session["state"]["campaign"], "latticeInvestment"> }): V2AgendaIssue[] => {
     const cycle = current.cycle;
     if (cycle === 4 && miss !== undefined) return [{
       id: "liaison", responsibleOfficer: "intelligence", recommendedOrderId: "do-not-request-liaison",

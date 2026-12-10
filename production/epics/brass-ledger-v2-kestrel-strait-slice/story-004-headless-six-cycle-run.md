@@ -50,7 +50,7 @@ server state.
 - Provide a bounded, isolated, deterministic batch API for #107; counterfactual cloning never mutates the source run.
 - Reject: persisting or duplicating HQ belief; deriving #100 before adding due #102 evidence; an implicit content singleton; exposing source/internal state to the provider; a provider-authored delegated target; no-task or repeat; deriving the next brief before the Ravellan phase; repairing invalid output; trusting saved state without replay; rewriting history with terminal truth; running the smoke before #107; generic orchestration.
 
-**Open:** which classification each posture produces is #107's question; assert only that the result is one of the four and identical across runs. The exact `contentDigest` composition is not specified in the sections read; assert dependence on both digests.
+**Open:** which classification each posture produces is #107's question; assert only that the result is one of the four and identical across runs. The candidate content resolver binds both semantic digests, the authored agenda, and the explicit reassurance policy. It rejects an identity that does not match these trusted inputs. The headless runner has yet to use this resolver.
 
 ---
 
