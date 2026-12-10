@@ -1,13 +1,13 @@
 # Story 001: Persistent consequences and irreversible source use (#101)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
 > **Build step**: core
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: 2026-11-18
+> **Last Updated**: 2026-12-10
 
 ## Context
 
@@ -34,10 +34,10 @@ implementer plus an independent determinism/replay reviewer.
 
 *From the brief's Goal & fail state and Features item 5, made concrete by contract 25:*
 
-- [ ] **AC-1**: The persistent campaign records of 25 §2 (Beacon exposure and preparation, reserve, partner consent, consultation promise, partner authority, political concession, liaison obligation, Lattice investment, attribution source use) exist with the exact opening state, and impossible states are rejected.
-- [ ] **AC-2**: Every C1–C5 order applies exactly its 25 §6–§10 effects from the final command set inside the existing `command-set` resolver, with C2 and C5 aggregate arithmetic clamped once and independent of issue order.
-- [ ] **AC-3**: Attribution availability derives from the current #100 public-case basis plus persisted source use (no persisted case mirror); Use at C5/C6 persists `usedAtCycle`, claim direction, two evidence IDs and two distinct corroboration groups, after which the record is immutable and the source unavailable; a one-source or directionless case cannot be used; the client cannot submit the basis.
-- [ ] **AC-4**: The persisted V2 prototype version advances exactly once; trusted replay recomputes every new field and rejects tampered arithmetic, promise, Lattice, source basis and observation; earlier prototype payloads are rejected without migration; V1 tests stay unchanged.
+- [x] **AC-1**: The persistent campaign records of 25 §2 (Beacon exposure and preparation, reserve, partner consent, consultation promise, partner authority, political concession, liaison obligation, Lattice investment, attribution source use) exist with the exact opening state, and impossible states are rejected.
+- [x] **AC-2**: Every C1–C5 order applies exactly its 25 §6–§10 effects from the final command set inside the existing `command-set` resolver, with C2 and C5 aggregate arithmetic clamped once and independent of issue order.
+- [x] **AC-3**: Attribution availability derives from the current #100 public-case basis plus persisted source use (no persisted case mirror); Use at C5/C6 persists `usedAtCycle`, claim direction, two evidence IDs and two distinct corroboration groups, after which the record is immutable and the source unavailable; a one-source or directionless case cannot be used; the client cannot submit the basis.
+- [x] **AC-4**: The persisted V2 prototype version advances exactly once; trusted replay recomputes every new field and rejects tampered arithmetic, promise, Lattice, source basis and observation; earlier prototype payloads are rejected without migration; V1 tests stay unchanged.
 
 ---
 
@@ -111,9 +111,9 @@ implementer plus an independent determinism/replay reviewer.
 ## Test Evidence
 
 **Story Type**: Integration
-**Required evidence**: `packages/sim/src/v2-consequences.test.ts` (Vitest, beside the code), passing; plus the repository gate (`npm run lint:grocer`, `npm run lint:content`, `npm test`, `npm run build`).
+**Required evidence**: `packages/sim/src/v2-consequences.test.ts` (Node test runner via tsx), passing; plus the repository gate (`npm run lint:grocer`, `npm run lint:content`, `npm test`, `npm run build`).
 
-**Status**: [ ] Not yet created
+**Status**: [x] Verified on PR #125 at `41f8f9a`. All 35 focused tests and the repository gate passed. The V1 replay demo validated all three turns. The [branch handoff](../../../docs/handoff/CODEX-HANDOFF.md) records the independent determinism and replay review.
 
 ---
 

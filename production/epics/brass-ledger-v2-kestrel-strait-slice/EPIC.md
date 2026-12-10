@@ -36,14 +36,12 @@ human playtests (machine work cannot pass the human gate).
   follow `25`.
 - D49 and `26A` still use the retired `political-operational-sync` target ID and the name
   `kestrel-collection-producer-v1`; stories follow `26` §4/§8.
-- `25` C5 `quiet-reinforce-beacon` reserve cost "when material commitment required" has no
-  executable condition.
 
 ## Stories
 
 | # | Story | Type | Status | ADR |
 |---|-------|------|--------|-----|
-| 001 | Persistent consequences and irreversible source use (#101) | Integration | Ready | N/A (minimal) |
+| 001 | Persistent consequences and irreversible source use (#101) | Integration | Complete | N/A (minimal) |
 | 002 | Lattice capability and collection tasks (#102) | Integration | Ready | N/A (minimal) |
 | 003 | Staff recommendation and dissent (#98) | Logic | Ready | N/A (minimal) |
 | 004 | Complete six-cycle headless run with content identity (#103, #104) | Integration | Ready | N/A (minimal) |
