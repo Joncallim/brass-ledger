@@ -23,6 +23,7 @@ import {
   type V2AttributionSourceUse,
   type V2BeaconExposure,
   type V2CampaignRecords,
+  type V2CollectionModel,
   type V2ConsequenceFact,
   type V2FinalOrder,
   type V2HqBeliefOutput,
@@ -98,9 +99,10 @@ const noPublicCase: V2HqPublicCaseBasis = { state: "none", direction: null, supp
 export function createV2PublicCaseBasisProvider(
   definitions: ReadonlyMap<string, V2ResolvedEvidenceDef>,
   modelSemanticDigest: string,
+  collectionModel?: V2CollectionModel,
 ): V2PublicCaseBasisProvider {
   return (context, cycle) => {
-    const output: V2HqBeliefOutput = deriveV2BaseHqBeliefAtCycle(context, cycle, definitions, modelSemanticDigest);
+    const output: V2HqBeliefOutput = deriveV2BaseHqBeliefAtCycle(context, cycle, definitions, modelSemanticDigest, collectionModel);
     return output.kind === "ready" ? output.snapshot.publicCaseBasis : noPublicCase;
   };
 }

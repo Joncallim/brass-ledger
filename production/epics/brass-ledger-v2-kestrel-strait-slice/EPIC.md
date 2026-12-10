@@ -42,7 +42,7 @@ human playtests (machine work cannot pass the human gate).
 | # | Story | Type | Status | ADR |
 |---|-------|------|--------|-----|
 | 001 | Persistent consequences and irreversible source use (#101) | Integration | Complete | N/A (minimal) |
-| 002 | Lattice capability and collection tasks (#102) | Integration | Ready | N/A (minimal) |
+| 002 | Lattice capability and collection tasks (#102) | Integration | In Progress | N/A (minimal) |
 | 003 | Staff recommendation and dissent (#98) | Logic | Ready | N/A (minimal) |
 | 004 | Complete six-cycle headless run with content identity (#103, #104) | Integration | Ready | N/A (minimal) |
 | 005 | Command Room, thin stand-in (#105) | UI | Blocked | N/A (minimal) |

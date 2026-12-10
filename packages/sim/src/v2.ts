@@ -1,6 +1,8 @@
 import {
   canonicalV2Json,
   type V2AgendaIssue,
+  type V2CollectionModel,
+  type V2LatticeTarget,
   type V2CommandSet,
   type V2CommandSetLedgerEntry,
   type V2FinalOrder,
@@ -26,6 +28,7 @@ import { createHash } from "node:crypto";
 
 export { canonicalV2Json };
 import { V2VerifiedProjectionContext, createLiveProjectionContext, createVerifiedProjectionContext } from "./v2-hq-verified-context";
+import { getV2LatticeTargets } from "./v2-lattice";
 import { V2ConsequenceError, resolveV2Consequences, type V2PublicCaseBasisProvider } from "./v2-consequences";
 
 /** SHA-256 digest of canonical V2 JSON representation (sim-local, uses node:crypto). */
@@ -152,7 +155,7 @@ export class V2ReplayValidationError extends Error {
 
 export class V2CommandValidationError extends Error {
   constructor(
-    readonly code: "v2_invalid_command" | "v2_stale_revision" | "v2_wrong_cycle" | "v2_invalid_agenda" | "v2_disposition_count" | "v2_disposition_order" | "v2_illegal_intervention" | "v2_illegal_defer" | "v2_intervention_limit" | "v2_missing_standing_intent" | "v2_intent_already_declared" | "v2_invalid_intent_declaration",
+    readonly code: "v2_invalid_command" | "v2_stale_revision" | "v2_wrong_cycle" | "v2_invalid_agenda" | "v2_disposition_count" | "v2_disposition_order" | "v2_illegal_intervention" | "v2_illegal_defer" | "v2_intervention_limit" | "v2_missing_standing_intent" | "v2_intent_already_declared" | "v2_invalid_intent_declaration" | "v2_illegal_collection",
     message: string,
   ) {
     super(message);
@@ -177,6 +180,7 @@ export type V2TrustedAgendaProvider = (state: V2Session["state"]) => readonly V2
 export type V2ConsequenceInputs = Readonly<{
   history: Pick<V2Session, "initialState" | "initialStateDigest" | "actionLedger">;
   publicCaseBasisProvider?: V2PublicCaseBasisProvider;
+  collectionModel?: V2CollectionModel;
 }>;
 
 export type V2ResolvedCommandSet = {
@@ -282,7 +286,8 @@ export function canonicalizeV2CommandSet(trustedAgenda: readonly V2AgendaIssue[]
     }
     dispositionsByIssue.set(disposition.issueId, disposition);
   }
-  return { ...commandSet, dispositions: trustedAgenda.map((issue) => dispositionsByIssue.get(issue.id)!) };
+  const { latticeTargetOverride, ...command } = commandSet;
+  return { ...command, ...(latticeTargetOverride == null ? {} : { latticeTargetOverride }), dispositions: trustedAgenda.map((issue) => dispositionsByIssue.get(issue.id)!) };
 }
 
 /**
@@ -319,7 +324,7 @@ function resolveCommandSetWith(
   if (commandSet.expectedRevision !== revision) {
     throw new V2CommandValidationError("v2_stale_revision", "The command set was created for a stale revision.");
   }
-  if (commandSet.cycle !== state.cycle) {
+  if (commandSet.cycle !== state.cycle || state.cycle > 5) {
     throw new V2CommandValidationError("v2_wrong_cycle", "The command set does not target the current cycle.");
   }
   if (state.standingIntent === null) {
@@ -354,6 +359,34 @@ function resolveCommandSetWith(
     finalOrders.push({ issueId: issue.id, responsibleOfficer: issue.responsibleOfficer, disposition: "intervene", orderId: disposition.orderId, interventionCost: 1 });
   }
 
+  const operational = state.campaign.latticeInvestment.state === "operational";
+  const taskWindow = operational && (state.cycle === 4 || state.cycle === 5);
+  const requestsLiaison = finalOrders.some(({ orderId }) => orderId === "request-partner-liaison");
+  if ((taskWindow || requestsLiaison) && (tail?.kind !== "ravellan-decision" || tail.cycle !== state.cycle)) {
+    throw new V2CommandValidationError("v2_illegal_collection", "Collection orders require the current normal Ravellan decision.");
+  }
+  let latticeTarget: V2LatticeTarget | undefined;
+  if (taskWindow) {
+    if (state.cycle === 5 && state.latticeTasks?.length !== 1) {
+      throw new V2CommandValidationError("v2_illegal_collection", "The C5 task requires the recorded C4 target.");
+    }
+    if (!inputs.collectionModel) {
+      throw new V2CommandValidationError("v2_illegal_collection", "Operational Lattice requires trusted collection content.");
+    }
+    const available = getV2LatticeTargets(state, inputs.collectionModel);
+    latticeTarget = commandSet.latticeTargetOverride ?? available[0];
+    if (latticeTarget === undefined || !available.includes(latticeTarget)) {
+      throw new V2CommandValidationError("v2_illegal_collection", "Select one unused Lattice target.");
+    }
+  } else if (commandSet.latticeTargetOverride !== undefined) {
+    throw new V2CommandValidationError("v2_illegal_collection", "Lattice has no task this cycle.");
+  }
+  if (requestsLiaison && (inputs.collectionModel === undefined
+    || state.cycle !== inputs.collectionModel.liaisonPolicy.cycle
+    || state.campaign.latticeInvestment.state !== inputs.collectionModel.liaisonPolicy.maturity)) {
+    throw new V2CommandValidationError("v2_illegal_collection", "Partner liaison is available only in C4 when Lattice is unreachable.");
+  }
+
   const provider = inputs.publicCaseBasisProvider;
   const consequences = resolveV2Consequences({
     cycle: state.cycle,
@@ -372,11 +405,21 @@ function resolveCommandSetWith(
       throw error;
     }
   }
+  // Skipping the required protection window also misses it when no funding
+  // order was submitted. Direct consequence queries may use partial orders.
+  const campaign = consequences.campaign;
+  const investment = campaign.latticeInvestment;
+  const cycle = state.cycle;
+  const missed = (cycle === 1 || cycle === 2 || cycle === 3)
+    && investment.state === "on-track" && investment.protectedThroughCycle < cycle;
+  const firstTask = state.latticeTasks?.[0];
+  const latticeTasks: V2Session["state"]["latticeTasks"] = latticeTarget === undefined ? state.latticeTasks
+    : firstTask === undefined ? [{ cycle: 4, target: latticeTarget }] : [firstTask, { cycle: 5, target: latticeTarget }];
   return {
     consequenceFacts: consequences.facts,
     finalOrders,
     interventionCost: interventions,
-    postState: { ...state, cycle: state.cycle + 1, campaign: consequences.campaign, ravellan },
+    postState: { ...state, ...(latticeTasks === undefined ? {} : { latticeTasks }), cycle: state.cycle + 1, campaign: missed ? { ...campaign, latticeInvestment: { state: "unreachable", missedAtCycle: cycle } } : campaign, ravellan },
     postRevision: revision + 1,
   };
 }
@@ -537,7 +580,7 @@ export function createV2IntentDeclarationLedgerEntry(
  * server import path: a non-empty ledger additionally requires a trusted agenda
  * provider so replay never treats saved client data as authored game content.
  */
-export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProvider?: V2TrustedAgendaProvider, publicCaseBasisProvider?: V2PublicCaseBasisProvider): V2Session {
+export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProvider?: V2TrustedAgendaProvider, publicCaseBasisProvider?: V2PublicCaseBasisProvider, collectionModel?: V2CollectionModel): V2Session {
   // Keep #95's registry-less import boundary stable for commands: the server
   // cannot trust a saved agenda without live authored content. An opening
   // intent declaration has no agenda and can be structurally replayed alone.
@@ -549,8 +592,8 @@ export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProv
   }
   const session = v2SessionSchema.parse(rawSession);
   const identity = session.identity;
-  if (session.initialState.standingIntent !== null) {
-    throw new V2ReplayValidationError("v2_ledger_transition_invalid", "A V2 session must begin before its opening standing-intent declaration.");
+  if (session.initialState.standingIntent !== null || session.initialState.latticeTasks !== undefined) {
+    throw new V2ReplayValidationError("v2_ledger_transition_invalid", "A V2 session must begin before its opening declaration and collection tasks.");
   }
   if (canonicalV2Json(session.initialState.campaign) !== canonicalV2Json(v2OpeningCampaignRecords)) {
     throw new V2ReplayValidationError("v2_ledger_transition_invalid", "A V2 session must begin at the exact opening campaign records.");
@@ -617,6 +660,7 @@ export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProv
           resolved = resolveCommandSetWith(replayState, replayRevision, trustedAgenda, canonicalCommandSet, {
             history: { initialState: session.initialState, initialStateDigest: session.initialStateDigest, actionLedger: replayedLedger },
             ...(publicCaseBasisProvider === undefined ? {} : { publicCaseBasisProvider }),
+            ...(collectionModel === undefined ? {} : { collectionModel }),
           }, createVerifiedProjectionContext);
           phase = "ravellan";
         }
@@ -661,7 +705,7 @@ export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProv
  * Registry-aware replay entry point. Callers must pass an identity resolved
  * from trusted live content, never a field supplied by the imported save.
  */
-export function validateV2ReplaySkeleton(rawSession: unknown, trustedLiveIdentity: V2Identity, trustedAgendaProvider?: V2TrustedAgendaProvider, publicCaseBasisProvider?: V2PublicCaseBasisProvider): V2Session {
+export function validateV2ReplaySkeleton(rawSession: unknown, trustedLiveIdentity: V2Identity, trustedAgendaProvider?: V2TrustedAgendaProvider, publicCaseBasisProvider?: V2PublicCaseBasisProvider, collectionModel?: V2CollectionModel): V2Session {
   // Resolve the identity boundary before interpreting any ledger transition.
   // An import from a different live registry must fail as that mismatch, not
   // because its historical agenda cannot be replayed by this registry.
@@ -673,7 +717,7 @@ export function validateV2ReplaySkeleton(rawSession: unknown, trustedLiveIdentit
     || identity.contentDigest !== trustedLiveIdentity.contentDigest) {
     throw new V2ReplayValidationError("v2_content_identity_mismatch", "V2 content identity does not match the live registry.");
   }
-  return validateV2ReplayIntegrity(parsed, trustedAgendaProvider, publicCaseBasisProvider);
+  return validateV2ReplayIntegrity(parsed, trustedAgendaProvider, publicCaseBasisProvider, collectionModel);
 }
 
 /**
@@ -700,8 +744,9 @@ export function validateV2ReplayAndCreateContext(
   cutCycle: number,
   trustedAgendaProvider?: V2TrustedAgendaProvider,
   publicCaseBasisProvider?: V2PublicCaseBasisProvider,
+  collectionModel?: V2CollectionModel,
 ): { session: V2Session; context: V2VerifiedProjectionContext } {
-  const session = validateV2ReplaySkeleton(rawSession, trustedLiveIdentity, trustedAgendaProvider, publicCaseBasisProvider);
+  const session = validateV2ReplaySkeleton(rawSession, trustedLiveIdentity, trustedAgendaProvider, publicCaseBasisProvider, collectionModel);
   const context = createVerifiedProjectionContext(session, cutCycle);
   return { session, context };
 }

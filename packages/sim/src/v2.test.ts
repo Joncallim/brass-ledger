@@ -71,8 +71,8 @@ test("V2 canonical SHA-256 has stable hard-coded vectors", () => {
   assert.equal(canonicalV2Json({ é: 4, z: 1, ä: 3, Å: 2 }), '{"z":1,"Å":2,"ä":3,"é":4}');
   assert.equal(v2Sha256({ é: 4, z: 1, ä: 3, Å: 2 }), "997c7e2cf5d27456c0e6bfb9006a736c2f156f753e419c06ee6f61d7872d8190");
   const session = validSession();
-  assert.equal(session.initialStateDigest, "c4e791fe7dff03709053296dc4fd60a560103f625e1f62464190c8a5fc13eb46");
-  assert.equal(session.finalStateDigest, "a2c1a08f4ba00f7841ff483dd7680c790a0c58941199180fa87e876aa60a2b94");
+  assert.equal(session.initialStateDigest, "4ec37295d1d328364942582596b62282154a462792ca290635b78cb9bb671f8b");
+  assert.equal(session.finalStateDigest, "def2e4effbb011568f53d7fb3ac2883ce86b4f5f136110ccf0353274a0f205ed");
 });
 
 test("V2 digest evidence changes for every identity field", () => {
@@ -124,7 +124,7 @@ test("authoritative command resolution delegates by responsible-officer recommen
     { issueId: "lattice", responsibleOfficer: "intelligence", disposition: "intervene", orderId: "protect", interventionCost: 1 },
   ]);
   assert.equal(resolved.interventionCost, 1);
-  assert.deepEqual(resolved.postState, { cycle: 2, seed: "kestrel-seed", ravellan, campaign: v2OpeningCampaignRecords, standingIntent: intent });
+  assert.deepEqual(resolved.postState, { cycle: 2, seed: "kestrel-seed", ravellan, campaign: { ...v2OpeningCampaignRecords, latticeInvestment: { state: "unreachable", missedAtCycle: 1 } }, standingIntent: intent });
   assert.equal(resolved.postRevision, 5);
 });
 

@@ -1,13 +1,13 @@
 # Story 002: Lattice capability and collection tasks (#102)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: Ready
+> **Status**: In Progress
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
 > **Build step**: core
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: —
+> **Last Updated**: 2026-12-10
 
 ## Context
 
@@ -51,9 +51,11 @@ implementer plus an independent determinism/replay reviewer.
 - Reject: intelligence points/probabilities, no-task or same-target retask, focused collection consuming landing, the old `political-operational-sync` ID, reading hidden posture or the R6 action, persisted duplicate HQ belief, randomness masking target equivalence, a generic collection plugin framework.
 
 **Open (escalate, do not invent):**
-- `26A` still uses `political-operational-sync` and `kestrel-collection-producer-v1`, and D49 the old ID; follow 26 §4/§8. Before coding, check 26A's landing and auxiliary rows against 23C (only the sequence rows were cross-checked).
-- 26A §5 leaves the task-selection persisted transition and its ledger discriminator to #102: choose the smallest replay-verifiable one; tests assert "an authoritative task-selection entry", not a name.
+- `26A` still uses `political-operational-sync` and `kestrel-collection-producer-v1`, and D49 the old ID; follow 26 §4/§8 for the canonical target and model IDs.
+- The existing `command-set` transition records the selected task in hashed state. The target override is the only new player input. The command entry anchors the result origin, and the due window derives from the task cycle.
 - Liaison fallback when Lattice is unreachable (26 §14) is in the contract; this story asserts only "no task".
+
+**Preflight:** The landing and auxiliary mappings in 26A §6–§7 match the evidence definition IDs and conditions in 23C §6. Collection uses the C5 normal cut for both delivery windows. C6 delivery requires a recorded terminal decision and uses only the latest normal facts before the crisis is shown.
 
 ---
 
@@ -103,9 +105,9 @@ implementer plus an independent determinism/replay reviewer.
 ## Test Evidence
 
 **Story Type**: Integration
-**Required evidence**: `packages/sim/src/v2-lattice.test.ts` (Vitest), passing; plus the repository gate.
+**Required evidence**: `packages/sim/src/v2-lattice.test.ts`, the production state-space comparison, independent determinism and replay review, and the repository gate.
 
-**Status**: [ ] Not yet created
+**Status**: Local collection and state-space tests passed, including the 138 focused-positive landing cases. Independent replay review cleared. Hosted CI remains part of closure.
 
 ---
 

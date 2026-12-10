@@ -54,6 +54,11 @@ export type V2HqEvidenceOrigin =
       triggerEntry: V2CanonicalLedgerEntryRef;
       observationEntry: V2CanonicalLedgerEntryRef;
       producerSlotId: string;
+    }
+  | {
+      kind: "lattice" | "liaison";
+      triggerEntry: V2CanonicalLedgerEntryRef;
+      observationEntries: V2CanonicalLedgerEntryRef[];
     };
 
 /** A single evidence occurrence: a historical observation instance per 23A §10. */
@@ -94,6 +99,7 @@ export type V2ResolvedEvidenceDef = V2EvidenceDefinition;
 
 export type V2SupersessionState = {
   readonly superseded: ReadonlySet<string>;
+  readonly supersededBy: ReadonlyMap<string, string>;
   readonly questionAnswers: ReadonlyMap<string, string>;
 };
 
@@ -109,7 +115,7 @@ export function computeSupersession(
   occurrences: readonly V2HqEvidence[],
   definitions: ReadonlyMap<string, V2ResolvedEvidenceDef>,
 ): V2SupersessionState {
-  const superseded = new Set<string>();
+  const supersededBy = new Map<string, string>();
   const questionAnswers = new Map<string, string>();
 
   // Sort by observed cycle then instanceId for deterministic ordering
@@ -126,8 +132,8 @@ export function computeSupersession(
     // Explicit supersession
     for (const supersededId of def.supersedesDefinitionIds) {
       for (const other of sorted) {
-        if (other.definitionId === supersededId && other.instanceId !== occ.instanceId) {
-          superseded.add(other.instanceId);
+        if (other.definitionId === supersededId && other.observedCycle < occ.observedCycle && !supersededBy.has(other.instanceId)) {
+          supersededBy.set(other.instanceId, occ.instanceId);
         }
       }
     }
@@ -135,14 +141,14 @@ export function computeSupersession(
     // replace-older-same-question
     if (def.supersessionPolicy === "replace-older-same-question") {
       const priorId = questionAnswers.get(occ.questionId);
-      if (priorId !== undefined && priorId !== occ.instanceId) {
-        superseded.add(priorId);
+      if (priorId !== undefined && !supersededBy.has(priorId)) {
+        supersededBy.set(priorId, occ.instanceId);
       }
       questionAnswers.set(occ.questionId, occ.instanceId);
     }
   }
 
-  return { superseded, questionAnswers };
+  return { superseded: new Set(supersededBy.keys()), supersededBy, questionAnswers };
 }
 
 // ═════════════════════════════════════════════════════════════════════
@@ -456,6 +462,8 @@ export type V2PreviousSnapshotState = {
   readonly warning: V2HqWarning;
   readonly publicCaseBasis: V2HqPublicCaseBasis;
   readonly currentInstanceIds: ReadonlySet<string>;
+  readonly warningCurrentInstanceIds: ReadonlySet<string>;
+  readonly publicCaseCurrentInstanceIds: ReadonlySet<string>;
   readonly supersededIds: ReadonlySet<string>;
 };
 
@@ -643,6 +651,7 @@ export function computeDelta(
     staleForWarningIds: ReadonlySet<string>;
     staleForPublicCaseIds: ReadonlySet<string>;
     addedInstanceIds: ReadonlySet<string>;
+    independentAddedInstanceIds: ReadonlySet<string>;
     newlySupersededInstanceIds: ReadonlySet<string>;
   },
 ): V2HqBeliefDelta {
@@ -661,7 +670,7 @@ export function computeDelta(
 
   const staleForAnyRole = new Set<string>([...current.staleForAssessmentIds, ...current.staleForWarningIds, ...current.staleForPublicCaseIds]);
   const hasProductChange = assessmentChange !== "unchanged" || warningChange !== "unchanged" || publicCaseStateChange !== "unchanged";
-  const updateCause = computeUpdateCause(current.addedInstanceIds, staleForAnyRole, current.newlySupersededInstanceIds, hasProductChange);
+  const updateCause = computeUpdateCause(current.independentAddedInstanceIds, staleForAnyRole, current.newlySupersededInstanceIds, hasProductChange);
 
   return {
     assessmentChange,
@@ -870,8 +879,6 @@ export function reduceHqBelief(
 
   // 5. Delta computation
   const currentInstanceIds = new Set(assessmentCurrent.map((o) => o.instanceId));
-  const currentWarningIds = new Set(warningCurrent.map((o) => o.instanceId));
-  const currentPublicIds = new Set(publicCaseCurrent.map((o) => o.instanceId));
 
   // Determine stale-for-role: occurrences in previous current set but not in current
   const staleForAssessmentIds = new Set<string>();
@@ -880,13 +887,11 @@ export function reduceHqBelief(
   const addedInstanceIds = new Set<string>();
 
   if (prevState) {
-    for (const id of prevState.currentInstanceIds) {
-      if (!currentInstanceIds.has(id)) staleForAssessmentIds.add(id);
-    }
-    // Track warning and public-case staleness separately
-    for (const id of prevState.currentInstanceIds) {
-      if (!currentWarningIds.has(id) && prevState.currentInstanceIds.has(id)) staleForWarningIds.add(id);
-      if (!currentPublicIds.has(id) && prevState.currentInstanceIds.has(id)) staleForPublicCaseIds.add(id);
+    for (const occurrence of occurrences) {
+      const { instanceId: id } = occurrence;
+      if (prevState.currentInstanceIds.has(id) && (occurrence.assessmentCurrentThroughCycle ?? cycle) < cycle) staleForAssessmentIds.add(id);
+      if (prevState.warningCurrentInstanceIds.has(id) && (occurrence.warningCurrentThroughCycle ?? cycle) < cycle) staleForWarningIds.add(id);
+      if (prevState.publicCaseCurrentInstanceIds.has(id) && (occurrence.publicCaseCurrentThroughCycle ?? cycle) < cycle) staleForPublicCaseIds.add(id);
     }
     for (const id of currentInstanceIds) {
       if (!prevState.currentInstanceIds.has(id)) addedInstanceIds.add(id);
@@ -905,6 +910,9 @@ export function reduceHqBelief(
     for (const id of supersession.superseded) newlySupersededInstanceIds.add(id);
   }
 
+  const replacementIds = new Set(
+    [...newlySupersededInstanceIds].map((id) => supersession.supersededBy.get(id)),
+  );
   const delta = computeDelta(prevState, {
     assessment,
     warning,
@@ -915,6 +923,7 @@ export function reduceHqBelief(
     staleForWarningIds,
     staleForPublicCaseIds,
     addedInstanceIds,
+    independentAddedInstanceIds: new Set([...addedInstanceIds].filter((id) => !replacementIds.has(id))),
     newlySupersededInstanceIds,
   });
 

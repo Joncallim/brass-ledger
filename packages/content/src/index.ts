@@ -1,3 +1,4 @@
+export { kestrelCollectionModel, kestrelCollectionModelDigest } from "./v2-kestrel-collection";
 export { kestrelHqBeliefModelV1, kestrelHqBeliefModelDigest, v2EvidenceDefinitionMap, allEvidenceDefinitionIds } from "./v2-kestrel-hq-belief";
 export { soloScenario } from "./scenario";
 export { longRebuildScenario, shortWarningCoalitionScenario, staffExerciseScenario } from "./scenario-variants";

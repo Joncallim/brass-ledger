@@ -41,7 +41,7 @@ test("V2 identity/session/export roots round-trip with an explicit required empt
 test("V2 roots reject missing ledgers, unknown mechanics, malformed digests, and untagged lookalikes", () => {
   assert.throws(() => v2SessionSchema.parse(({ ...v2Session, actionLedger: undefined })), /actionLedger/i);
   assert.throws(() => v2SessionSchema.parse(({ ...v2Session, state: { ...v2Session.state, hiddenPosture: "testing" } })), /unrecognized key/i);
-  assert.throws(() => v2SessionSchema.parse(({ ...v2Session, identity: { ...v2Session.identity, rulesetVersion: "0.2.0-prototype" }, initialState: { cycle: 1, seed: "legacy-v2" }, state: { cycle: 1, seed: "legacy-v2" } })), /0.5.0-prototype/i);
+  assert.throws(() => v2SessionSchema.parse(({ ...v2Session, identity: { ...v2Session.identity, rulesetVersion: "0.2.0-prototype" }, initialState: { cycle: 1, seed: "legacy-v2" }, state: { cycle: 1, seed: "legacy-v2" } })), /0.6.0-prototype/i);
   assert.throws(() => v2SessionSchema.parse(({ ...v2Session, identity: { ...v2Session.identity, contentDigest: "not-a-digest" } })), /SHA-256/i);
   assert.equal(isV2SessionPayload({ ...v2Session, identity: { ...v2Session.identity, ruleset: "v1" } }), false);
 });

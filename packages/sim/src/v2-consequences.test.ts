@@ -20,7 +20,7 @@ import {
   type V2Session,
 } from "@brass-ledger/shared";
 import { getContextProvenance } from "./v2-hq-verified-context";
-import { kestrelHqBeliefModelDigest, v2EvidenceDefinitionMap } from "@brass-ledger/content";
+import { kestrelCollectionModel, kestrelHqBeliefModelDigest, v2EvidenceDefinitionMap } from "@brass-ledger/content";
 import {
   V2CommandValidationError,
   V2ConsequenceError,
@@ -487,7 +487,7 @@ describe("AC-4 versioning and trusted replay", () => {
       const dispositions = agendaFor(cycle).map((entry) => (plan[cycle - 1]!.intervene ?? []).some((id) => `${id}-issue` === entry.id)
         ? { issueId: entry.id, kind: "intervene", orderId: entry.authoredOrders[1]!.id } : { issueId: entry.id, kind: "delegate" });
       push(createV2CommandSetLedgerEntry(state, revision, agendaFor(cycle), { cycle, expectedRevision: revision, dispositions }, {
-        history: { initialState, initialStateDigest: v2InitialStateDigest(identity, initialState), actionLedger: [...ledger] }, publicCaseBasisProvider: stubBasis,
+        history: { initialState, initialStateDigest: v2InitialStateDigest(identity, initialState), actionLedger: [...ledger] }, publicCaseBasisProvider: stubBasis, collectionModel: kestrelCollectionModel,
       }));
     }
     const session = { ...base, revision, state, actionLedger: ledger };
@@ -505,15 +505,11 @@ describe("AC-4 versioning and trusted replay", () => {
     return copy;
   }
   const rejects = (session: unknown, code: string, provider?: V2PublicCaseBasisProvider) =>
-    assert.throws(() => validateV2ReplaySkeleton(session, identity, agendaProvider, provider), (e: unknown) => e instanceof V2ReplayValidationError && e.code === code);
-
-  it("advances the prototype version exactly once, from 0.4.0 to 0.5.0", () => {
-    assert.equal(v2CurrentRulesetVersion, "0.5.0-prototype");
-  });
+    assert.throws(() => validateV2ReplaySkeleton(session, identity, agendaProvider, provider, kestrelCollectionModel), (e: unknown) => e instanceof V2ReplayValidationError && e.code === code);
 
   it("replays a full five-cycle ledger and recomputes every new field", () => {
     const session = buildSession(5);
-    const replayed = validateV2ReplaySkeleton(session, identity, agendaProvider, stubBasis);
+    const replayed = validateV2ReplaySkeleton(session, identity, agendaProvider, stubBasis, kestrelCollectionModel);
     assert.deepEqual(replayed.state.campaign.attributionSourceUse.state, "used");
     assert.equal(replayed.state.campaign.consultationPromise, "honoured");
     assert.equal(replayed.state.campaign.partnerAuthority, "joint");
@@ -532,7 +528,7 @@ describe("AC-4 versioning and trusted replay", () => {
     rejects(session, "v2_ledger_transition_invalid");
     rejects(session, "v2_ledger_transition_invalid", () => directionlessBasis);
     rejects(session, "v2_ledger_post_state_mismatch", () => credibleBasis("preparation"));
-    const realProvider = createV2PublicCaseBasisProvider(new Map(v2EvidenceDefinitionMap), kestrelHqBeliefModelDigest.digest);
+    const realProvider = createV2PublicCaseBasisProvider(new Map(v2EvidenceDefinitionMap), kestrelHqBeliefModelDigest(), kestrelCollectionModel);
     rejects(session, "v2_ledger_transition_invalid", realProvider);
   });
 
@@ -548,7 +544,7 @@ describe("AC-4 versioning and trusted replay", () => {
     const earlier = JSON.parse(JSON.stringify(session));
     earlier.identity.rulesetVersion = "0.4.0-prototype";
     delete earlier.initialState.campaign; delete earlier.state.campaign;
-    assert.throws(() => validateV2ReplaySkeleton(earlier, identity, agendaProvider), /0\.5\.0-prototype/);
+    assert.throws(() => validateV2ReplaySkeleton(earlier, identity, agendaProvider), /0\.6\.0-prototype/);
     const relabelled = JSON.parse(JSON.stringify(session));
     relabelled.identity.rulesetVersion = "0.4.0-prototype";
     assert.throws(() => validateV2ReplaySkeleton(relabelled, identity, agendaProvider));
@@ -588,8 +584,8 @@ describe("AC-4 versioning and trusted replay", () => {
     const session = buildSession(5);
     const lastCommand = session.actionLedger[session.actionLedger.length - 1]!;
     const history = { initialState: session.initialState, initialStateDigest: session.initialStateDigest, actionLedger: session.actionLedger.slice(0, -1) };
-    createV2CommandSetLedgerEntry(lastCommand.preState, lastCommand.preRevision, agendaFor(5), { cycle: 5, expectedRevision: lastCommand.preRevision, dispositions: agendaFor(5).map((entry) => (entry.id === "use-attribution-issue" ? { issueId: entry.id, kind: "intervene", orderId: "use-attribution" } : { issueId: entry.id, kind: "delegate" })) }, { history, publicCaseBasisProvider: spy });
-    validateV2ReplaySkeleton(session, identity, agendaProvider, spy);
+    createV2CommandSetLedgerEntry(lastCommand.preState, lastCommand.preRevision, agendaFor(5), { cycle: 5, expectedRevision: lastCommand.preRevision, dispositions: agendaFor(5).map((entry) => (entry.id === "use-attribution-issue" ? { issueId: entry.id, kind: "intervene", orderId: "use-attribution" } : { issueId: entry.id, kind: "delegate" })) }, { history, publicCaseBasisProvider: spy, collectionModel: kestrelCollectionModel });
+    validateV2ReplaySkeleton(session, identity, agendaProvider, spy, kestrelCollectionModel);
     assert.deepEqual(seen, ["live-authority", "trusted-replay"]);
   });
 

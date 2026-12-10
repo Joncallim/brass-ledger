@@ -10,11 +10,10 @@ export const v2RulesetTag = "v2" as const;
 /**
  * #97 changes the persisted bootstrap state. Earlier V2 skeleton saves are
  * intentionally not parsed as this format: no migration has been authored.
- * #101 adds the persistent campaign records (25-KESTREL-CONSEQUENCE-MATRIX
- * section 2) and moves the format from 0.4.0-prototype to the next prototype
- * minor. Earlier prototype payloads are rejected, never migrated.
+ * #102 persists selected collection targets in command-ledger state.
+ * Earlier prototype payloads are rejected, never migrated.
  */
-export const v2CurrentRulesetVersion = "0.5.0-prototype" as const;
+export const v2CurrentRulesetVersion = "0.6.0-prototype" as const;
 export const sha256DigestSchema = z.string().regex(/^[a-f0-9]{64}$/, "must be a lowercase SHA-256 digest");
 
 export const v2IdentitySchema = z.object({
@@ -71,12 +70,21 @@ export const v2RavellanStateSchema = z.object({
 }).strict();
 export type V2RavellanState = z.infer<typeof v2RavellanStateSchema>;
 
+export const v2LatticeTargetSchema = z.enum(["landing-force-staging", "auxiliary-tasking", "operational-sequence"]);
+export type V2LatticeTarget = z.infer<typeof v2LatticeTargetSchema>;
+const v2LatticeTaskSchema = z.object({ cycle: z.union([z.literal(4), z.literal(5)]), target: v2LatticeTargetSchema }).strict();
+const v2LatticeTasksSchema = z.tuple([v2LatticeTaskSchema]).or(z.tuple([v2LatticeTaskSchema, v2LatticeTaskSchema]))
+  .refine(([first, second]) => first.cycle === 4 && (second === undefined || (second.cycle === 5 && second.target !== first.target)),
+    "Lattice tasks must record one distinct target per operational window");
+
 export const v2BootstrapStateSchema = z.object({
   cycle: z.number().int().min(1),
   seed: z.string().min(1),
   ravellan: v2RavellanStateSchema,
   /** #101 persistent campaign records; see {@link v2CampaignRecordsSchema}. */
   campaign: z.lazy(() => v2CampaignRecordsSchema),
+  /** Selected target records also bind the live state hash to its task history. */
+  latticeTasks: v2LatticeTasksSchema.optional(),
   /** Null until the one opening declaration has been authoritatively recorded. */
   standingIntent: z.lazy(() => v2StandingIntentSchema).nullable(),
 }).strict();
@@ -174,11 +182,37 @@ export const v2IssueDispositionSchema = z.discriminatedUnion("kind", [
 ]);
 export type V2IssueDisposition = z.infer<typeof v2IssueDispositionSchema>;
 
+export type V2CollectionModel = Readonly<{
+  id: "kestrel-collection-v1";
+  targets: readonly V2LatticeTarget[];
+  defaultOrder: Readonly<Record<V2StandingIntent["mainPriority"], readonly V2LatticeTarget[]>>;
+  resultWindows: Readonly<Record<4 | 5, Readonly<{ arrival: 5 | 6; normalCut: 5 }>>>;
+  taskPolicy: Readonly<{ maturity: "operational"; selectionsPerWindow: 1; oneShot: true; interventionCost: 0 }>;
+  liaisonPolicy: Readonly<{ maturity: "unreachable"; cycle: 4; order: "request-partner-liaison"; arrival: 5; interventionCost: 1 }>;
+  rawDomains: Readonly<{ preparation: readonly V2RavellanPreparation[]; normalAction: readonly V2RavellanNormalAction[] }>;
+  landingFacts: Readonly<Record<V2RavellanPreparation, "no-concentration-observed" | "concentration-observed">>;
+  auxiliaryRule: Readonly<{ coerciveWhenPreparation: "none"; coerciveActions: readonly V2RavellanNormalAction[] }>;
+  sequenceRule: Readonly<{
+    normalCuts: readonly [4, 5];
+    preparationAction: V2RavellanNormalAction;
+    preparationCounts: Readonly<{ 2: "two-prepare"; 1: "one-prepare" }>;
+    fallback: Readonly<{ withCoerciveAction: "coercive"; otherwise: "partial" }>;
+  }>;
+  definitions: Readonly<{
+    landing: Readonly<Record<"no-concentration-observed" | "concentration-observed", V2EvidenceDefinitionId>>;
+    auxiliary: Readonly<Record<"coercive-tasking" | "mixed", V2EvidenceDefinitionId>>;
+    sequence: Readonly<Record<"two-prepare" | "one-prepare" | "coercive" | "partial", V2EvidenceDefinitionId>>;
+    liaison: Readonly<Record<"coercive-tasking" | "mixed", V2EvidenceDefinitionId>>;
+  }>;
+}>;
+
 /** One all-or-nothing cycle command. Agenda order is verified by the sim. */
 export const v2CommandSetSchema = z.object({
   cycle: z.number().int().min(1),
   expectedRevision: z.number().int().min(0),
   dispositions: z.array(v2IssueDispositionSchema),
+  /** Omitted or null accepts the HQ target, when operational. */
+  latticeTargetOverride: v2LatticeTargetSchema.nullable().optional(),
 }).strict();
 export type V2CommandSet = z.infer<typeof v2CommandSetSchema>;
 

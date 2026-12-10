@@ -188,6 +188,13 @@ export function hasRavellanDecisionInContext(
 /**
  * Get the most recent Ravellan decision before or at the given cycle.
  */
+export function getRavellanLedgerEntryInContext(ctx: V2VerifiedProjectionContext, cycle: number) {
+  return getPayload(ctx).history.find(
+    (entry): entry is Extract<V2Session["actionLedger"][number], { kind: "ravellan-decision" }> =>
+      entry.kind === "ravellan-decision" && entry.cycle === cycle,
+  );
+}
+
 export function getLastRavellanDecisionInContext(
   ctx: V2VerifiedProjectionContext,
   cycle: number,

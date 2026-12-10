@@ -1,3 +1,4 @@
+export { getV2LatticeTargets } from "./v2-lattice";
 /**
  * Brass Ledger Simulation Engine
  *
