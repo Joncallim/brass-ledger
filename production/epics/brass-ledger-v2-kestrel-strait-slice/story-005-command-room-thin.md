@@ -9,6 +9,8 @@
 > **Manifest Version**: N/A (minimal — no control manifest)
 > **Last Updated**: —
 
+[See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
+
 ## Context
 
 **GDD**: `design/game-brief.md`

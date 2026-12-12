@@ -1,13 +1,15 @@
 # Story 004: Complete six-cycle headless run with content identity (#103, #104)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: Ready
+> **Status**: In Progress
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
 > **Build step**: core
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: —
+> **Last Updated**: 2026-12-12
+
+[See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
 
 ## Context
 
@@ -50,7 +52,7 @@ server state.
 - Provide a bounded, isolated, deterministic batch API for #107; counterfactual cloning never mutates the source run.
 - Reject: persisting or duplicating HQ belief; deriving #100 before adding due #102 evidence; an implicit content singleton; exposing source/internal state to the provider; a provider-authored delegated target; no-task or repeat; deriving the next brief before the Ravellan phase; repairing invalid output; trusting saved state without replay; rewriting history with terminal truth; running the smoke before #107; generic orchestration.
 
-**Open:** which classification each posture produces is #107's question; assert only that the result is one of the four and identical across runs. The candidate content resolver binds both semantic digests, the authored agenda, and the explicit reassurance policy. It rejects an identity that does not match these trusted inputs. The headless runner has yet to use this resolver.
+**Open:** which classification each posture produces is #107's question; assert only that the result is one of the four and identical across runs. The terminal runner and replay require a resolved content bundle. It binds both semantic digests, the authored agenda and briefing copy, and the approved reassurance policy.
 
 ---
 
@@ -66,7 +68,7 @@ server state.
 - `packages/content/src/` (Kestrel content identity)
 - `packages/headless/src/` (six-cycle runner, transcript)
 - `packages/sim/src/v2.ts`
-- `packages/headless/src/v2-six-cycle.test.ts`
+- `packages/headless/src/v2-campaign.test.ts`
 
 ---
 
@@ -100,9 +102,9 @@ server state.
 ## Test Evidence
 
 **Story Type**: Integration
-**Required evidence**: `packages/headless/src/v2-six-cycle.test.ts` (Vitest), passing; plus the repository gate and `npm run build --workspace @brass-ledger/cli`.
+**Required evidence**: `packages/headless/src/v2-campaign.test.ts` (Vitest), passing; plus the repository gate and `npm run build --workspace @brass-ledger/cli`.
 
-**Status**: [ ] Not yet created
+**Status**: A playable terminal run, trusted replay and focused end-to-end tests passed locally. The interactive CLI completed all six turns, and a completed export reproduced its debrief. The 243-run staff-default sweep covered every standing direction across one seed per opening posture. Hosted verification remains part of closure. The independent design lab (#107) and fresh-player smoke remain separate gates.
 
 ---
 

@@ -1,13 +1,15 @@
 # Story 003: Staff recommendation and dissent (#98)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Logic
 > **Estimate**: M
 > **Build step**: core
 > **Manifest Version**: N/A (minimal — no control manifest)
 > **Last Updated**: 2026-12-10
+
+[See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
 
 ## Context
 
@@ -35,10 +37,10 @@ determinism/replay reviewer.
 
 *From the brief's Features item 7, made concrete by contract 24:*
 
-- [ ] **AC-1**: Each issue yields one deterministic recommendation by the precedence player-legal set → protected boundary → main priority → default style → tolerated cost → commitment → responsible-officer tie, returned as structured reason refs (2–4 decisive) with no numeric score; when every candidate crosses a constraint it emits no-clean-option.
-- [ ] **AC-2**: The three commander-only courses (C2 `public-accusation`, C4 `request-partner-liaison`, C5 `use-attribution`) are never recommended under any standing intent, and every all-Delegate package is legal.
-- [ ] **AC-3**: With the same legitimate assessment, warning, public-case and source state, changing only hidden truth leaves recommendation and dissent equal; warning is used only in the C5 Beacon warning-sensitive tie; the C3 Intelligence/Operations dissent from `unclear / conflicted` appears as authored in 36 §6.
-- [ ] **AC-4**: In replay the provider sees only the verified ledger prefix; live and verified-prefix recommendations agree; changing a command or future entry cannot change an earlier agenda; no persisted schema or version changes.
+- [x] **AC-1**: Each issue yields one deterministic recommendation by the precedence player-legal set → protected boundary → main priority → default style → tolerated cost → commitment → responsible-officer tie, returned as structured reason refs (2–4 decisive) with no numeric score; when every candidate crosses a constraint it emits no-clean-option.
+- [x] **AC-2**: The three commander-only courses (C2 `public-accusation`, C4 `request-partner-liaison`, C5 `use-attribution`) are never recommended under any standing intent, and every all-Delegate package is legal.
+- [x] **AC-3**: With the same legitimate assessment, warning, public-case and source state, changing only hidden truth leaves recommendation and dissent equal; warning is used only in the C5 Beacon warning-sensitive tie; the C3 Intelligence/Operations dissent from `unclear / conflicted` appears as authored in 36 §6.
+- [x] **AC-4**: In replay the provider sees only the verified ledger prefix; live and verified-prefix recommendations agree; changing a command or future entry cannot change an earlier agenda; no persisted schema or version changes.
 
 ---
 
@@ -53,7 +55,7 @@ determinism/replay reviewer.
 **Open (escalate, do not invent):**
 - **C5 Operations/Political dissent is not authored** in 36 or 39 (24 says "where authored"). It is excluded from this story: a product decision for the owner.
 - **Resolved (D54):** Intelligence stays silent when Operations recommends Hold because of the protected reserve boundary. When Operations recommends forward preparation under the conflicted assessment, Intelligence recommends Hold as dissent.
-- **Product decision required:** 36 §6 limits C3 reassurance to materially relevant states. 25 grants consent recovery when uneasy or conditional. 37A also gives reassurance a detectable unity signal, even when consent cannot improve. Select whether that signal warrants the issue for an already-cooperative partner. The live content resolver requires an explicit policy.
+- **Resolved (D55):** Turn 3 reassurance is available while the ally is cooperative, uneasy, or conditional. It can signal unity even when consent is already cooperative.
 
 ---
 
@@ -104,7 +106,7 @@ determinism/replay reviewer.
 **Story Type**: Logic
 **Required evidence**: `packages/sim/src/v2-recommendation.test.ts` (Vitest), passing; plus the repository gate.
 
-**Status**: Recommendation and replay tests cover all 81 intent combinations across three opening postures, C3 dissent, warning and attribution, and trust rejection. Selecting canonical C3 reassurance applicability remains the release blocker.
+**Status**: Recommendation and replay tests cover all 81 intent combinations across three opening postures, C3 dissent, warning and attribution, and trust rejection. The approved campaign uses the policy in D55. Independent replay review and hosted verification passed for the recommendation implementation.
 
 ---
 

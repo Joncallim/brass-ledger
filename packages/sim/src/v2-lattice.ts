@@ -73,3 +73,8 @@ export function collectionResultAt(
   });
   return { definitionId: model.definitions.sequence[source], origin };
 }
+
+/** An identifier from the authored evidence catalog, with no raw observation or origin. */
+export function getV2DueCollectionDefinition(context: V2VerifiedProjectionContext, cycle: 5 | 6, model: V2CollectionModel) {
+  return collectionResultAt(context, cycle, model)?.definitionId ?? null;
+}

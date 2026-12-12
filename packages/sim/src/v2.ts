@@ -17,6 +17,8 @@ import {
   type V2RavellanPosture,
   type V2RavellanState,
   type V2Session,
+  type V2TerminalLedgerEntry,
+  v2TerminalCommandSchema,
   v2AgendaIssueSchema,
   v2CommandSetSchema,
   v2IntentDeclarationSchema,
@@ -28,6 +30,7 @@ import { createHash } from "node:crypto";
 
 export { canonicalV2Json };
 import { V2VerifiedProjectionContext, createLiveProjectionContext, createVerifiedProjectionContext, getV2AgendaPublicState, type V2AgendaPublicState } from "./v2-hq-verified-context";
+import { resolveV2TerminalRoute, getV2TerminalRoutes, v2CrisisFamily, type V2TerminalIntelProvider } from "./v2-terminal";
 import { getV2LatticeTargets } from "./v2-lattice";
 import { V2ConsequenceError, resolveV2Consequences, type V2PublicCaseBasisProvider } from "./v2-consequences";
 
@@ -155,7 +158,7 @@ export class V2ReplayValidationError extends Error {
 
 export class V2CommandValidationError extends Error {
   constructor(
-    readonly code: "v2_invalid_command" | "v2_stale_revision" | "v2_wrong_cycle" | "v2_invalid_agenda" | "v2_disposition_count" | "v2_disposition_order" | "v2_illegal_intervention" | "v2_illegal_defer" | "v2_intervention_limit" | "v2_missing_standing_intent" | "v2_intent_already_declared" | "v2_invalid_intent_declaration" | "v2_illegal_collection",
+    readonly code: "v2_invalid_command" | "v2_stale_revision" | "v2_wrong_cycle" | "v2_invalid_agenda" | "v2_disposition_count" | "v2_disposition_order" | "v2_illegal_intervention" | "v2_illegal_defer" | "v2_intervention_limit" | "v2_missing_standing_intent" | "v2_intent_already_declared" | "v2_invalid_intent_declaration" | "v2_illegal_collection" | "v2_illegal_terminal",
     message: string,
   ) {
     super(message);
@@ -611,24 +614,54 @@ export function createV2IntentDeclarationLedgerEntry(
   };
 }
 
+function terminalEntry(
+  state: V2Session["state"], revision: number, history: V2ConsequenceInputs["history"],
+  raw: unknown, intelProvider: V2TerminalIntelProvider, makeContext: typeof createLiveProjectionContext,
+): V2TerminalLedgerEntry {
+  const tail = history.actionLedger.at(-1);
+  if (state.cycle !== 6 || state.terminal !== undefined || tail?.kind !== "ravellan-decision" || tail.cycle !== 6) {
+    throw new V2CommandValidationError("v2_wrong_cycle", "A final response requires an unresolved confrontation.");
+  }
+  const command = v2TerminalCommandSchema.safeParse(raw);
+  if (!command.success) throw new V2CommandValidationError("v2_illegal_terminal", "Submit one final response.");
+  if (command.data.expectedRevision !== revision) throw new V2CommandValidationError("v2_stale_revision", "The response was created for a stale revision.");
+  const crisis = v2CrisisFamily(tail.decision.action);
+  const intel = intelProvider(makeContext(history, 6));
+  if (!getV2TerminalRoutes(state.campaign, crisis, intel).includes(command.data.route)) {
+    throw new V2CommandValidationError("v2_illegal_terminal", "That final response is unavailable.");
+  }
+  const postState = { ...state, ...resolveV2TerminalRoute(state.campaign, crisis, intel, command.data.route) };
+  return { kind: "terminal-response", terminalCommand: command.data, preState: state, postState,
+    preRevision: revision, postRevision: revision + 1, preStateHash: v2StateHash(state), postStateHash: v2StateHash(postState) };
+}
+
+export function createV2VerifiedTerminalEntry(
+  rawSession: unknown, identity: V2Identity, agenda: V2TrustedAgendaProvider,
+  rawCommand: unknown, models: Pick<V2ConsequenceInputs, "publicCaseBasisProvider" | "collectionModel">,
+  intel: V2TerminalIntelProvider,
+): V2TerminalLedgerEntry {
+  const session = validateV2ReplaySkeleton(rawSession, identity, agenda, models.publicCaseBasisProvider, models.collectionModel, "seeded-opening", intel);
+  return terminalEntry(session.state, session.revision, session, rawCommand, intel, createLiveProjectionContext);
+}
+
 /**
  * Verifies an imported V2 root against itself only. This is suitable for the
  * server import path: a non-empty ledger additionally requires a trusted agenda
  * provider so replay never treats saved client data as authored game content.
  */
-export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProvider?: V2TrustedAgendaProvider, publicCaseBasisProvider?: V2PublicCaseBasisProvider, collectionModel?: V2CollectionModel): V2Session {
+export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProvider?: V2TrustedAgendaProvider, publicCaseBasisProvider?: V2PublicCaseBasisProvider, collectionModel?: V2CollectionModel, terminalIntel?: V2TerminalIntelProvider): V2Session {
   // Keep #95's registry-less import boundary stable for commands: the server
   // cannot trust a saved agenda without live authored content. An opening
   // intent declaration has no agenda and can be structurally replayed alone.
   if (trustedAgendaProvider === undefined
     && typeof rawSession === "object" && rawSession !== null
     && Array.isArray((rawSession as { actionLedger?: unknown }).actionLedger)
-    && (rawSession as { actionLedger: Array<{ kind?: unknown }> }).actionLedger.some((entry) => entry?.kind === "command-set")) {
+    && (rawSession as { actionLedger: Array<{ kind?: unknown }> }).actionLedger.some((entry) => entry?.kind === "command-set" || entry?.kind === "terminal-response")) {
     throw new V2ReplayValidationError("v2_nonempty_ledger_unsupported", "V2 actions cannot be replayed without a trusted authored agenda provider.");
   }
   const session = v2SessionSchema.parse(rawSession);
   const identity = session.identity;
-  if (session.initialState.standingIntent !== null || session.initialState.latticeTasks !== undefined) {
+  if (session.initialState.standingIntent !== null || session.initialState.latticeTasks !== undefined || session.initialState.terminal !== undefined) {
     throw new V2ReplayValidationError("v2_ledger_transition_invalid", "A V2 session must begin before its opening declaration and collection tasks.");
   }
   if (canonicalV2Json(session.initialState.campaign) !== canonicalV2Json(v2OpeningCampaignRecords)) {
@@ -649,7 +682,7 @@ export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProv
     let replayState = session.initialState;
     let replayRevision = 0;
     let openingIntentRecorded = false;
-    let phase: "ravellan" | "command" = "ravellan";
+    let phase: "ravellan" | "command" | "terminal" | "complete" = "ravellan";
     const replayedLedger: V2Session["actionLedger"] = [];
     for (const entry of session.actionLedger) {
       if (canonicalV2Json(entry.preState) !== canonicalV2Json(replayState)) {
@@ -664,7 +697,7 @@ export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProv
       if (entry.preStateHash !== v2StateHash(entry.preState) || entry.postStateHash !== v2StateHash(entry.postState)) {
         throw new V2ReplayValidationError("v2_ledger_hash_mismatch", "A V2 ledger entry has invalid canonical state evidence.");
       }
-      let resolved: V2ResolvedCommandSet | V2ResolvedIntentDeclaration | V2ResolvedRavellanDecision;
+      let resolved: V2ResolvedCommandSet | V2ResolvedIntentDeclaration | V2ResolvedRavellanDecision | V2TerminalLedgerEntry;
       try {
         if (entry.kind === "intent-declaration") {
           if (openingIntentRecorded || replayRevision !== 0 || replayState.cycle !== 1) {
@@ -682,7 +715,15 @@ export function validateV2ReplayIntegrity(rawSession: unknown, trustedAgendaProv
             throw new V2CommandValidationError("v2_wrong_cycle", "Ravellan terminal behaviour is only legal in cycle 6.");
           }
           resolved = resolveV2RavellanDecision(replayState, replayRevision);
-          phase = "command";
+          phase = terminal ? "terminal" : "command";
+        } else if (entry.kind === "terminal-response") {
+          if (phase !== "terminal" || terminalIntel === undefined) {
+            throw new V2CommandValidationError("v2_illegal_terminal", "Replay requires the live terminal rules and canonical phase.");
+          }
+          resolved = terminalEntry(replayState, replayRevision, {
+            initialState: session.initialState, initialStateDigest: session.initialStateDigest, actionLedger: replayedLedger,
+          }, entry.terminalCommand, terminalIntel, createVerifiedProjectionContext);
+          phase = "complete";
         } else {
           if (!openingIntentRecorded || phase !== "command" || replayState.cycle === 6) {
             throw new V2CommandValidationError("v2_wrong_cycle", "The command set is out of canonical ledger order.");
@@ -747,6 +788,7 @@ export function validateV2ReplaySkeleton(
   publicCaseBasisProvider?: V2PublicCaseBasisProvider,
   collectionModel?: V2CollectionModel,
   opening?: "seeded-opening",
+  terminalIntel?: V2TerminalIntelProvider,
 ): V2Session {
   // Resolve the identity boundary before interpreting any ledger transition.
   // An import from a different live registry must fail as that mismatch, not
@@ -767,7 +809,7 @@ export function validateV2ReplaySkeleton(
       throw new V2ReplayValidationError("v2_ledger_transition_invalid", "The opening Ravellan state does not match the campaign seed.");
     }
   }
-  return validateV2ReplayIntegrity(parsed, trustedAgendaProvider, publicCaseBasisProvider, collectionModel);
+  return validateV2ReplayIntegrity(parsed, trustedAgendaProvider, publicCaseBasisProvider, collectionModel, terminalIntel);
 }
 
 /**
@@ -796,8 +838,9 @@ export function validateV2ReplayAndCreateContext(
   publicCaseBasisProvider?: V2PublicCaseBasisProvider,
   collectionModel?: V2CollectionModel,
   opening?: "seeded-opening",
+  terminalIntel?: V2TerminalIntelProvider,
 ): { session: V2Session; context: V2VerifiedProjectionContext } {
-  const session = validateV2ReplaySkeleton(rawSession, trustedLiveIdentity, trustedAgendaProvider, publicCaseBasisProvider, collectionModel, opening);
+  const session = validateV2ReplaySkeleton(rawSession, trustedLiveIdentity, trustedAgendaProvider, publicCaseBasisProvider, collectionModel, opening, terminalIntel);
   const context = createVerifiedProjectionContext(session, cutCycle);
   return { session, context };
 }

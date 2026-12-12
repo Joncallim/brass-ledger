@@ -834,7 +834,7 @@ export function buildBrief(
   }
 
   return {
-    judgementRef: `${assessment.direction}/${assessment.picture}`,
+    judgementRef: `intel.judgement.${assessment.direction}-${assessment.picture}`,
     basisEvidence,
     contraryEvidence,
     keyGapRef: gw.gap,

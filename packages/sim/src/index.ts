@@ -1,6 +1,7 @@
+export * from "./v2-terminal";
 export { createKestrelAgendaProvider, deriveKestrelStaffAdvice } from "./v2-recommendation";
 export type { V2KestrelRecommendationContent } from "./v2-recommendation";
-export { getV2LatticeTargets } from "./v2-lattice";
+export { getV2LatticeTargets, getV2DueCollectionDefinition } from "./v2-lattice";
 /**
  * Brass Ledger Simulation Engine
  *

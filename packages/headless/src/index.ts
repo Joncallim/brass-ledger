@@ -1,3 +1,5 @@
+export { KestrelOrderError, kestrelLabel, replayKestrelCampaign, runKestrelCampaign, runKestrelBatch } from "./v2-campaign";
+export type { KestrelCampaignRun } from "./v2-campaign";
 import { doctrineEventCostMass, getDefaultScenario, getScenario, soloScenario, spriteVisualLanguage, staffModuleDefinitions } from "@brass-ledger/content";
 import { createHash, randomUUID } from "node:crypto";
 import {

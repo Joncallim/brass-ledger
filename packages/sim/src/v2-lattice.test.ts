@@ -174,7 +174,7 @@ test("replay rejects missing or substituted target evidence and rejects the pred
   }
   const predecessor = JSON.parse(canonicalV2Json(run.snapshot()));
   predecessor.identity.rulesetVersion = "0.5.0-prototype";
-  assert.throws(() => run.context(5, predecessor), /0\.6\.0-prototype/);
+  assert.throws(() => run.context(5, predecessor), /0\.7\.0-prototype/);
 });
 
 test("focused collection keeps landing available and a later landing result refreshes warning", () => {

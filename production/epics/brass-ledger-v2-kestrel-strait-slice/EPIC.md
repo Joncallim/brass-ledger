@@ -5,6 +5,8 @@
 > **Workflow tier**: minimal (no GDDs, ADRs or control manifest)
 > **Created**: 2026-11-18
 
+Read the [campaign roadmap](CAMPAIGN-ROADMAP.md) for the six turns, the paths choices can take, and what each development story adds to a playthrough.
+
 ## Goal
 
 You command a coalition HQ holding the Beacon Channel relay for six cycles against
@@ -37,7 +39,6 @@ human playtests (machine work cannot pass the human gate).
 - D49 and `26A` still use the retired `political-operational-sync` target ID and the name
   `kestrel-collection-producer-v1`; stories follow `26` §4/§8.
 
-- C3 reassurance appears when materially relevant. Whether to offer it to a cooperative partner for the detectable unity signal is open.
 
 ## Stories
 
@@ -45,8 +46,8 @@ human playtests (machine work cannot pass the human gate).
 |---|-------|------|--------|-----|
 | 001 | Persistent consequences and irreversible source use (#101) | Integration | Complete | N/A (minimal) |
 | 002 | Lattice capability and collection tasks (#102) | Integration | Complete | N/A (minimal) |
-| 003 | Staff recommendation and dissent (#98) | Logic | In Progress | N/A (minimal) |
-| 004 | Complete six-cycle headless run with content identity (#103, #104) | Integration | Ready | N/A (minimal) |
+| 003 | Staff recommendation and dissent (#98) | Logic | Complete | N/A (minimal) |
+| 004 | Complete six-cycle headless run with content identity (#103, #104) | Integration | In Progress | N/A (minimal) |
 | 005 | Command Room, thin stand-in (#105) | UI | Blocked | N/A (minimal) |
 | 006 | Consequence Reveal, thin stand-in (#106) | UI | Blocked | N/A (minimal) |
 | 007 | Command Room, deepened (#105) | UI | Blocked | N/A (minimal) |

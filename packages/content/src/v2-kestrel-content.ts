@@ -3,10 +3,12 @@ import {
   canonicalV2Json, v2CurrentRulesetVersion, v2IdentitySchema,
   type V2Identity, type V2KestrelReassurancePolicy,
 } from "@brass-ledger/shared";
+import { kestrelBriefCopy } from "./v2-kestrel-brief-copy";
 import { kestrelAgendaContent } from "./v2-kestrel-agenda";
 import { kestrelCollectionModel, kestrelCollectionModelDigest } from "./v2-kestrel-collection";
 import { KESTREL_HQ_BELIEF_SCENARIO_ID, kestrelHqBeliefModelDigest, kestrelHqBeliefModelV1 } from "./v2-kestrel-hq-belief";
 
+const resolvedBundles = new WeakSet<object>();
 const contentVersion = "kestrel-prototype-1";
 
 function digest(value: unknown): string {
@@ -39,10 +41,10 @@ function readOnlyMap<K, V>(data: Map<K, V>): ReadonlyMap<K, V> {
 
 /**
  * Resolve both authored models and bind their contents to the identity.
- * The host supplies approved campaign policy. A saved identity is comparison
+ * The default is the approved campaign policy. A saved identity is comparison
  * input only and never selects the policy or model definitions.
  */
-export function resolveKestrelContent(reassurance: V2KestrelReassurancePolicy, expectedIdentity?: unknown) {
+export function resolveKestrelContent(reassurance: V2KestrelReassurancePolicy = "accessible", expectedIdentity?: unknown) {
   if (reassurance !== "repair-only" && reassurance !== "accessible") {
     throw new Error("Kestrel content requires an explicit reassurance policy.");
   }
@@ -61,13 +63,13 @@ export function resolveKestrelContent(reassurance: V2KestrelReassurancePolicy, e
     ...header,
     contentDigest: digest({
       tag: "kestrel-content-v1", ...header, beliefDigest, collectionDigest,
-      agenda: kestrelAgendaContent, reassurance,
+      agenda: kestrelAgendaContent, briefCopy: kestrelBriefCopy, reassurance,
     }),
   };
   if (expectedIdentity !== undefined && canonicalV2Json(v2IdentitySchema.parse(expectedIdentity)) !== canonicalV2Json(identity)) {
     throw new Error("Kestrel identity does not match the trusted campaign content.");
   }
-  return Object.freeze({
+  const bundle = Object.freeze({
     identity: freezeData(identity),
     collectionDigest,
     recommendation: Object.freeze({
@@ -78,4 +80,10 @@ export function resolveKestrelContent(reassurance: V2KestrelReassurancePolicy, e
       reassurance,
     }),
   });
+  resolvedBundles.add(bundle);
+  return bundle;
+}
+
+export function isResolvedKestrelContent(value: unknown): value is ReturnType<typeof resolveKestrelContent> {
+  return typeof value === "object" && value !== null && resolvedBundles.has(value);
 }

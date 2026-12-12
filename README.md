@@ -47,6 +47,25 @@ On macOS, the Finder launcher is:
 
 The `Launch Brass Ledger.command` script (in the repo root) starts the packaged server, reuses an already running Brass Ledger instance if one exists, and opens the game in your browser. Keep the launcher in the repository root so it can resolve the release files beside it.
 
+## Play Kestrel Strait in the terminal
+
+After installing the workspace dependencies, start the six-turn V2 campaign:
+
+```bash
+npm run kestrel --workspace @brass-ledger/cli
+```
+
+Choose your standing direction at the opening. During the campaign, press Enter to keep a staff order or choose a numbered alternative. Lattice target changes are free when it is operational. The final confrontation ends with the result, what HQ believed, and what Ravellan actually did.
+
+To watch staff play through a fixed seed and save the completed archive:
+
+```bash
+npm run kestrel --workspace @brass-ledger/cli -- --demo --seed beacon-channel --export /tmp/kestrel-run.json
+npm run kestrel --workspace @brass-ledger/cli -- --replay /tmp/kestrel-run.json
+```
+
+The archive includes the private campaign history and is written only after the finale. Choose a new export path for each run. The browser screen study is separate from this terminal campaign.
+
 ## Release Build
 
 To produce a self-contained, runnable artifact (no `tsx` or Vite dev server needed at runtime):

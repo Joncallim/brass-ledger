@@ -24,3 +24,11 @@ test("resolved semantic content cannot change while keeping its identity", () =>
   resolved.recommendation.definitions.forEach((_value, _key, definitions) => assert.equal("set" in definitions, false));
   assert.deepEqual(resolveKestrelContent("accessible", resolved.identity).identity, resolved.identity);
 });
+
+
+test("the accepted campaign offers C3 reassurance to a cooperative ally", () => {
+  const approved = resolveKestrelContent();
+  assert.equal(approved.recommendation.reassurance, "accessible");
+  assert.deepEqual(approved.identity, resolveKestrelContent("accessible").identity);
+  assert.notEqual(approved.identity.contentDigest, resolveKestrelContent("repair-only").identity.contentDigest);
+});

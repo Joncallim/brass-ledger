@@ -71,8 +71,8 @@ test("V2 canonical SHA-256 has stable hard-coded vectors", () => {
   assert.equal(canonicalV2Json({ é: 4, z: 1, ä: 3, Å: 2 }), '{"z":1,"Å":2,"ä":3,"é":4}');
   assert.equal(v2Sha256({ é: 4, z: 1, ä: 3, Å: 2 }), "997c7e2cf5d27456c0e6bfb9006a736c2f156f753e419c06ee6f61d7872d8190");
   const session = validSession();
-  assert.equal(session.initialStateDigest, "4ec37295d1d328364942582596b62282154a462792ca290635b78cb9bb671f8b");
-  assert.equal(session.finalStateDigest, "def2e4effbb011568f53d7fb3ac2883ce86b4f5f136110ccf0353274a0f205ed");
+  assert.equal(session.initialStateDigest, "febf84bec1d7f6c0bf666dd71bb4420be0b84452f2ab5f884e6d805a1b549550");
+  assert.equal(session.finalStateDigest, "8bfde67d2fdf11ba1463d7e7e153bbbd634f2a67ae368a90568af7bd70015636");
 });
 
 test("V2 digest evidence changes for every identity field", () => {

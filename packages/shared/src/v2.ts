@@ -13,7 +13,7 @@ export const v2RulesetTag = "v2" as const;
  * #102 persists selected collection targets in command-ledger state.
  * Earlier prototype payloads are rejected, never migrated.
  */
-export const v2CurrentRulesetVersion = "0.6.0-prototype" as const;
+export const v2CurrentRulesetVersion = "0.7.0-prototype" as const;
 export const sha256DigestSchema = z.string().regex(/^[a-f0-9]{64}$/, "must be a lowercase SHA-256 digest");
 
 export const v2IdentitySchema = z.object({
@@ -77,6 +77,22 @@ const v2LatticeTasksSchema = z.tuple([v2LatticeTaskSchema]).or(z.tuple([v2Lattic
   .refine(([first, second]) => first.cycle === 4 && (second === undefined || (second.cycle === 5 && second.target !== first.target)),
     "Lattice tasks must record one distinct target per operational window");
 
+export const v2TerminalRouteSchema = z.enum(["quiet-denial", "joint-visible-denial", "emergency-mobilisation", "hold-and-expose"]);
+export type V2TerminalRoute = z.infer<typeof v2TerminalRouteSchema>;
+export type V2CrisisFamily = "seizure-underway" | "threshold-confrontation" | "pressure-receding";
+export const v2TerminalResultSchema = z.object({
+  beaconHeld: z.boolean(),
+  partnerAccess: z.boolean(),
+  classification: z.enum(["operational-defeat", "political-defeat", "costly-success", "strategic-success"]),
+  severeCosts: z.array(z.enum(["reserve-brittle", "promise-breached", "concession-active", "liaison-breached",
+    "attribution-source-exposed", "late-reaction", "emergency-surge", "overreaction"])),
+}).strict();
+export type V2TerminalResult = z.infer<typeof v2TerminalResultSchema>;
+export const v2TerminalCommandSchema = z.object({
+  expectedRevision: z.number().int().min(0),
+  route: v2TerminalRouteSchema,
+}).strict();
+
 export const v2BootstrapStateSchema = z.object({
   cycle: z.number().int().min(1),
   seed: z.string().min(1),
@@ -85,6 +101,7 @@ export const v2BootstrapStateSchema = z.object({
   campaign: z.lazy(() => v2CampaignRecordsSchema),
   /** Selected target records also bind the live state hash to its task history. */
   latticeTasks: v2LatticeTasksSchema.optional(),
+  terminal: v2TerminalResultSchema.optional(),
   /** Null until the one opening declaration has been authoritatively recorded. */
   standingIntent: z.lazy(() => v2StandingIntentSchema).nullable(),
 }).strict();
@@ -293,10 +310,23 @@ export const v2IntentDeclarationLedgerEntrySchema = z.object({
 }).strict();
 export type V2IntentDeclarationLedgerEntry = z.infer<typeof v2IntentDeclarationLedgerEntrySchema>;
 
+export const v2TerminalLedgerEntrySchema = z.object({
+  kind: z.literal("terminal-response"),
+  terminalCommand: v2TerminalCommandSchema,
+  preState: v2BootstrapStateSchema,
+  postState: v2BootstrapStateSchema,
+  preRevision: z.number().int().min(0),
+  postRevision: z.number().int().min(0),
+  preStateHash: sha256DigestSchema,
+  postStateHash: sha256DigestSchema,
+}).strict();
+export type V2TerminalLedgerEntry = z.infer<typeof v2TerminalLedgerEntrySchema>;
+
 export const v2ActionLedgerEntrySchema = z.discriminatedUnion("kind", [
   v2IntentDeclarationLedgerEntrySchema,
   v2RavellanDecisionLedgerEntrySchema,
   v2CommandSetLedgerEntrySchema,
+  v2TerminalLedgerEntrySchema,
 ]);
 export type V2ActionLedgerEntry = z.infer<typeof v2ActionLedgerEntrySchema>;
 
@@ -690,6 +720,9 @@ export const v2AttributionSourceUseSchema = z.discriminatedUnion("state", [
   }).strict().refine(
     (record) => record.supportingCorroborationGroupIds[0] !== record.supportingCorroborationGroupIds[1],
     { message: "a used source records two distinct corroboration groups", path: ["supportingCorroborationGroupIds"] },
+  ).refine(
+    (record) => record.supportingEvidenceInstanceIds[0] !== record.supportingEvidenceInstanceIds[1],
+    { message: "a used source records two distinct evidence instances", path: ["supportingEvidenceInstanceIds"] },
   ),
 ]);
 export type V2AttributionSourceUse = z.infer<typeof v2AttributionSourceUseSchema>;
@@ -781,3 +814,42 @@ export type V2StaffAdvice = Readonly<{
   reasons: readonly V2StaffReason[];
   dissent?: Readonly<{ officer: "intelligence"; reason: "conflicted-assessment"; preferredOrderId: "hold-reserve" }>;
 }>;
+
+const v2CampaignEvidenceTextSchema = z.object({
+  report: z.string(), source: z.string(), limitations: z.array(z.string()).min(1).max(2),
+}).strict();
+const v2CampaignBriefTextSchema = z.object({
+  heading: z.string(), judgement: z.string(), basis: z.array(v2CampaignEvidenceTextSchema).max(2),
+  contrary: z.array(v2CampaignEvidenceTextSchema).max(1), gap: z.string(), watch: z.string(),
+  warning: z.object({ state: z.enum(["usable", "none"]), text: z.string(), report: v2CampaignEvidenceTextSchema.nullable() }).strict(),
+  update: z.string().nullable(),
+  newCollectionReport: v2CampaignEvidenceTextSchema.nullable(),
+}).strict();
+const v2CampaignWindowFields = {
+  cycle: z.number().int().min(1).max(6), revision: z.number().int().nonnegative(),
+  situation: z.string(), claim: z.string().nullable(), claimCost: z.string().nullable(), brief: v2CampaignBriefTextSchema, standingIntent: v2StandingIntentSchema,
+  position: z.object({
+    beaconExposure: v2BeaconExposureSchema, beaconPreparation: v2BeaconPreparationSchema,
+    reserveCondition: v2ReserveConditionSchema, partnerConsent: v2PartnerConsentSchema,
+    consultationPromise: v2ConsultationPromiseSchema, partnerAuthority: v2PartnerAuthoritySchema,
+    politicalConcession: v2PoliticalConcessionSchema, liaisonObligation: v2LiaisonObligationSchema,
+    latticeInvestment: v2LatticeInvestmentSchema, sourceUsed: z.boolean(),
+  }).strict(),
+};
+export const v2CampaignWindowSchema = z.discriminatedUnion("kind", [
+  z.object({
+    ...v2CampaignWindowFields, kind: z.literal("command"), attention: z.literal(2),
+    issues: z.array(z.object({
+      id: z.string(), officer: v2OfficerSchema, recommendedOrderId: z.string(),
+      orders: z.array(z.object({ id: z.string(), label: z.string(), personal: z.boolean(), terms: z.array(z.string()) }).strict()),
+      mayDefer: z.boolean(), reasons: z.array(z.string()), dissent: z.string().nullable(),
+    }).strict()),
+    collection: z.object({ defaultTarget: v2LatticeTargetSchema, targets: z.array(v2LatticeTargetSchema) }).strict().nullable(),
+  }).strict(),
+  z.object({
+    ...v2CampaignWindowFields, kind: z.literal("confrontation"), cycle: z.literal(6),
+    crisis: z.enum(["seizure-underway", "threshold-confrontation", "pressure-receding"]),
+    routes: z.array(v2TerminalRouteSchema).min(1), routeTerms: z.partialRecord(v2TerminalRouteSchema, z.string()),
+  }).strict(),
+]);
+export type V2CampaignWindow = z.infer<typeof v2CampaignWindowSchema>;

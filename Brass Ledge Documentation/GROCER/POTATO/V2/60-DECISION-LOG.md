@@ -63,6 +63,7 @@ Backlink: [[README]]
 | D52 | A coordinated C5 package (Honour or Concession) improves partner consent at most one step in total. Honour's own improvement is that step; `use-attribution` adds its improvement only under Concession. | Mirrors the unilateral package's "exactly one step total" deterioration, so recovery stays costly and Honour plus Use is not a two-step recovery engine (25 §15). Delegated by the product owner (2026-11-20); revisit after the #107 lab. |
 | D53 | "Partner accessible" for C5 effects is judged on the pre-package partner state. A Concession that lifts a withdrawn partner to conditional does not also let `use-attribution` improve them. | Atomic package semantics derive every effect from the complete set and the pre-command state, with no intra-package sequence; consistent with "withdrawn partner may Honour without recovering access". Delegated by the product owner (2026-11-20); revisit after the #107 lab. |
 | D54 | In C3, Intelligence stays silent when the protected reserve boundary makes Operations recommend Hold. Intelligence dissents for Hold when Operations recommends forward preparation on the conflicted assessment. | The player chose to show dissent only when the officers disagree about the recommended order (2026-12-10). |
+| D55 | Offer C3 reassurance while the ally is cooperative, uneasy, or conditional. A withdrawn ally is ineligible. | A cooperative ally cannot gain consent, but reassurance still sends a visible unity signal. Accepted by the product owner (2026-12-11). |
 
 ## Resolved product blockers
 

@@ -544,7 +544,7 @@ describe("AC-4 versioning and trusted replay", () => {
     const earlier = JSON.parse(JSON.stringify(session));
     earlier.identity.rulesetVersion = "0.4.0-prototype";
     delete earlier.initialState.campaign; delete earlier.state.campaign;
-    assert.throws(() => validateV2ReplaySkeleton(earlier, identity, agendaProvider), /0\.6\.0-prototype/);
+    assert.throws(() => validateV2ReplaySkeleton(earlier, identity, agendaProvider), /0\.7\.0-prototype/);
     const relabelled = JSON.parse(JSON.stringify(session));
     relabelled.identity.rulesetVersion = "0.4.0-prototype";
     assert.throws(() => validateV2ReplaySkeleton(relabelled, identity, agendaProvider));
