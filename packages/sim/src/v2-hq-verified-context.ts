@@ -14,7 +14,7 @@
  */
 
 import { canonicalV2Json } from "@brass-ledger/shared";
-import type { V2Session } from "@brass-ledger/shared";
+import type { V2CampaignRecords, V2Session } from "@brass-ledger/shared";
 
 // ─── Private payload ─────────────────────────────────────────────────
 
@@ -88,6 +88,35 @@ function deepFreeze<T>(value: T): T {
   return Object.freeze(obj) as T;
 }
 
+type V2ProjectionHistory = Pick<V2Session, "initialState" | "initialStateDigest" | "actionLedger">;
+
+export type V2AgendaPublicState = Readonly<{
+  cycle: number;
+  revision: number;
+  standingIntent: NonNullable<V2Session["state"]["standingIntent"]>;
+  campaign: Readonly<Omit<V2CampaignRecords, "attributionSourceUse"> & {
+    attributionSourceState: V2CampaignRecords["attributionSourceUse"]["state"];
+  }>;
+  latticeTasks: readonly Readonly<NonNullable<V2Session["state"]["latticeTasks"]>[number]>[];
+}>;
+
+/** Get only the verified pre-command facts that staff may use for its advice. */
+export function getV2AgendaPublicState(context: V2VerifiedProjectionContext): V2AgendaPublicState {
+  const { history, cutCycle } = getPayload(context);
+  const tail = history.at(-1);
+  if (tail?.kind !== "ravellan-decision" || tail.cycle !== cutCycle || tail.postState.standingIntent === null) {
+    throw new Error("A staff agenda requires the verified opening direction and current Ravellan decision.");
+  }
+  const { attributionSourceUse, ...campaign } = tail.postState.campaign;
+  return deepFreeze({
+    cycle: cutCycle,
+    revision: tail.postRevision,
+    standingIntent: tail.postState.standingIntent,
+    campaign: { ...campaign, attributionSourceState: attributionSourceUse.state },
+    latticeTasks: tail.postState.latticeTasks ?? [],
+  });
+}
+
 // ─── Factories ───────────────────────────────────────────────────────
 
 /**
@@ -100,11 +129,11 @@ function deepFreeze<T>(value: T): T {
  * @throws If the session is not replay-validated (provenance check).
  */
 export function createVerifiedProjectionContext(
-  session: V2Session,
+  session: V2ProjectionHistory,
   cutCycle: number,
 ): V2VerifiedProjectionContext {
   // Deep clone the session to prevent mutation
-  const clonedSession: V2Session = JSON.parse(JSON.stringify(session));
+  const clonedSession: V2ProjectionHistory = JSON.parse(JSON.stringify(session));
 
   // Filter ledger entries for historical cycle Q:
   // - intent declaration always included
@@ -142,10 +171,10 @@ export function createVerifiedProjectionContext(
  * This is an internal factory for live game sessions, not for replay.
  */
 export function createLiveProjectionContext(
-  session: V2Session,
+  session: V2ProjectionHistory,
   cutCycle: number,
 ): V2VerifiedProjectionContext {
-  const clonedSession: V2Session = JSON.parse(JSON.stringify(session));
+  const clonedSession: V2ProjectionHistory = JSON.parse(JSON.stringify(session));
 
   const filteredLedger = clonedSession.actionLedger.filter((entry) => {
     if (entry.kind === "intent-declaration") return true;
@@ -188,6 +217,13 @@ export function hasRavellanDecisionInContext(
 /**
  * Get the most recent Ravellan decision before or at the given cycle.
  */
+export function getRavellanLedgerEntryInContext(ctx: V2VerifiedProjectionContext, cycle: number) {
+  return getPayload(ctx).history.find(
+    (entry): entry is Extract<V2Session["actionLedger"][number], { kind: "ravellan-decision" }> =>
+      entry.kind === "ravellan-decision" && entry.cycle === cycle,
+  );
+}
+
 export function getLastRavellanDecisionInContext(
   ctx: V2VerifiedProjectionContext,
   cycle: number,

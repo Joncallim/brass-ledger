@@ -6,18 +6,19 @@
  * - C2 reroute evidence producer
  * - C3 focused staging evidence producer
  * - The composed Kestrel HQ belief derivation function
- * - The sim-private combined-occurrence reduction seam for #102
+ * - The verified Lattice and liaison results due at each historical cut
  *
  * Production sim never imports @brass-ledger/content. The resolved semantic
  * model is passed explicitly.
  *
- * Per 23A §2: #100 production code does NOT own Lattice/liaison task
- * persistence, target selection, or task-result extraction.
+ * Task selection and result extraction live in v2-lattice.
  */
 
+import { collectionResultAt } from "./v2-lattice";
 import { createHash } from "node:crypto";
 import { canonicalV2Json } from "@brass-ledger/shared";
 import type {
+  V2CollectionModel,
   V2EvidenceDefinition,
   V2HqBeliefOutput,
   V2HqBeliefSnapshot,
@@ -27,6 +28,8 @@ import {
   type V2HqEvidenceOrigin,
   type V2ResolvedEvidenceDef,
   type V2PreviousSnapshotState,
+  computeSupersession,
+  roleCurrentOccurrences,
   reduceHqBelief,
   notReadyOutput,
 } from "./v2-hq-belief-core";
@@ -293,7 +296,7 @@ export function produceFocusedStagingEvidence(
 /**
  * Combine base occurrences with additional collection occurrences.
  *
- * #102 later adds authorised collection occurrences here.
+ * The collection producer supplies any occurrences due at this cut.
  * The combined list is fed through the reduction pipeline exactly once.
  * Duplicate instance IDs are rejected (not silently deduped).
  */
@@ -339,16 +342,17 @@ export function deriveV2BaseHqBeliefAtCycle(
   cycle: number,
   definitions: ReadonlyMap<string, V2ResolvedEvidenceDef>,
   modelSemanticDigest: string,
+  collectionModel?: V2CollectionModel,
 ): V2HqBeliefOutput {
   // Fail closed if the phase is invalid (23 §20)
-  // For cycle 1, no prior decision is needed (initial state).
-  // For cycle > 1, the current cycle's Ravellan decision must exist.
+  // The current Ravellan decision must exist, even in the opening cycle.
   if (!hasRavellanDecisionInContext(ctx, cycle)) {
     return notReadyOutput(cycle);
   }
 
   // Collect all occurrences from cycles 1 through cycle
   const allOccurrences: V2HqEvidence[] = [];
+  let previous: V2PreviousSnapshotState | null = null;
 
   for (let c = 1; c <= cycle; c += 1) {
     // Ordinary evidence
@@ -383,7 +387,7 @@ export function deriveV2BaseHqBeliefAtCycle(
       if (c4Decision && c3Command) {
         // Check if C3 final orders contain the focused staging trigger
         const hasFocusedTrigger = c3Command.finalOrders.some(
-          (order) => order.orderId === "focused-staging",
+          (order) => order.orderId === "focus-staging-collection",
         );
         if (hasFocusedTrigger) {
           allOccurrences.push(
@@ -396,15 +400,30 @@ export function deriveV2BaseHqBeliefAtCycle(
         }
       }
     }
+    if (c === 5 || c === 6) {
+      const result = collectionResultAt(ctx, c, collectionModel);
+      if (result !== null) {
+        const definition = definitions.get(result.definitionId);
+        if (!definition) throw new Error(`Missing collection definition: ${result.definitionId}`);
+        allOccurrences.push(instantiateEvidence(definition, modelSemanticDigest, c, result.origin));
+      }
+    }
+    const combined = combineOccurrences(allOccurrences);
+    const output = reduceHqBelief(combined, definitions, c, previous);
+    if (c === cycle || output.kind !== "ready") return output;
+    const supersession = computeSupersession(combined, definitions);
+    previous = {
+      assessment: output.snapshot.assessment,
+      warning: output.snapshot.warning,
+      publicCaseBasis: output.snapshot.publicCaseBasis,
+      currentInstanceIds: new Set(roleCurrentOccurrences(combined, supersession, "assessment", c).map(({ instanceId }) => instanceId)),
+      warningCurrentInstanceIds: new Set(roleCurrentOccurrences(combined, supersession, "warning", c).map(({ instanceId }) => instanceId)),
+      publicCaseCurrentInstanceIds: new Set(roleCurrentOccurrences(combined, supersession, "public-case", c).map(({ instanceId }) => instanceId)),
+      supersededIds: supersession.superseded,
+    };
   }
 
-  // Combine occurrences (seam for #102)
-  const combined = combineOccurrences(allOccurrences);
-
-  // Run reduction (no previous state → delta is "initial")
-  const output = reduceHqBelief(combined, definitions, cycle, null);
-
-  return output;
+  return notReadyOutput(cycle);
 }
 
 /**
@@ -416,6 +435,7 @@ export function deriveV2CurrentHqBelief(
   ctx: V2VerifiedProjectionContext,
   definitions: ReadonlyMap<string, V2ResolvedEvidenceDef>,
   modelSemanticDigest: string,
+  collectionModel?: V2CollectionModel,
 ): V2HqBeliefOutput {
   // Find the latest cycle with a Ravellan decision
   let latestCycle = 0;
@@ -430,7 +450,7 @@ export function deriveV2CurrentHqBelief(
     return notReadyOutput(1);
   }
 
-  return deriveV2BaseHqBeliefAtCycle(ctx, latestCycle, definitions, modelSemanticDigest);
+  return deriveV2BaseHqBeliefAtCycle(ctx, latestCycle, definitions, modelSemanticDigest, collectionModel);
 }
 
 /**
@@ -442,11 +462,12 @@ export function deriveV2HqBeliefHistory(
   ctx: V2VerifiedProjectionContext,
   definitions: ReadonlyMap<string, V2ResolvedEvidenceDef>,
   modelSemanticDigest: string,
+  collectionModel?: V2CollectionModel,
 ): V2HqBeliefSnapshot[] {
   const snapshots: V2HqBeliefSnapshot[] = [];
 
   for (let c = 1; c <= 6; c += 1) {
-    const output = deriveV2BaseHqBeliefAtCycle(ctx, c, definitions, modelSemanticDigest);
+    const output = deriveV2BaseHqBeliefAtCycle(ctx, c, definitions, modelSemanticDigest, collectionModel);
     if (output.kind === "ready") {
       snapshots.push(output.snapshot);
     }

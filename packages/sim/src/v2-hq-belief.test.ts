@@ -417,6 +417,8 @@ test("#100 delta: assessment change detection", () => {
     warning: { state: "none", basisEvidenceInstanceId: null },
     publicCaseBasis: { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] },
     currentInstanceIds: new Set(),
+    warningCurrentInstanceIds: new Set(),
+    publicCaseCurrentInstanceIds: new Set(),
     supersededIds: new Set(),
   };
   const output = reduceHqBelief([prep], defs, 3, prevSnapshot);
@@ -428,6 +430,25 @@ test("#100 delta: assessment change detection", () => {
   } else {
     assert.fail("Expected ready output");
   }
+});
+
+test("a replacement alone is a supersession, not a mixed or stale warning update", () => {
+  const focused = makeOccurrence("focused-staging-buildup", 4, "focused");
+  const landing = makeOccurrence("lattice-landing-concentration", 5, "landing");
+  const previous = reduceHqBelief([focused], defs, 4, null);
+  assert.ok(previous.kind === "ready");
+  const currentIds = new Set([focused.instanceId]);
+  const next = reduceHqBelief([focused, landing], defs, 5, {
+    ...previous.snapshot,
+    currentInstanceIds: currentIds,
+    warningCurrentInstanceIds: currentIds,
+    publicCaseCurrentInstanceIds: currentIds,
+    supersededIds: new Set(),
+  });
+  assert.ok(next.kind === "ready");
+  assert.equal(next.snapshot.delta.updateCause, "supersession");
+  assert.equal(next.snapshot.delta.warningChange, "refreshed");
+  assert.deepEqual(next.snapshot.delta.staleForWarningInstanceIds, []);
 });
 
 // ─── Hostile/invariant tests ────────────────────────────────────────

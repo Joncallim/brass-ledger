@@ -133,13 +133,13 @@ const C4_PACKAGES: SignalPackage[] = [
 const C5_BEACON: Array<{ label: string; observations: V2RavellanObservation[] }> = [
   { label: "visible-reinforce", observations: [{ signal: "beacon_coverage_signal", value: "credible", observedCycle: 5, source: "c5-visible-reinforce" }] },
   { label: "quiet-reinforce", observations: [{ signal: "beacon_coverage_signal", value: "credible", observedCycle: 5, source: "c5-quiet-reinforce" }] },
-  { label: "emergency-consolidation", observations: [{ signal: "beacon_coverage_signal", value: "weak", observedCycle: 5, source: "c5-emergency-consolidation" }] },
+  { label: "hold-beacon-posture", observations: [] },
 ];
 
 // Reserve posture
 const C5_RESERVE: Array<{ label: string; observations: V2RavellanObservation[] }> = [
-  { label: "keep-reserve-forward", observations: [] }, // No new observation if beacon already handled
-  { label: "recover-reserve", observations: [] },
+  { label: "keep-reserve-forward", observations: [{ signal: "beacon_coverage_signal", value: "credible", observedCycle: 5, source: "c5-keep-reserve-forward" }] },
+  { label: "emergency-consolidation", observations: [{ signal: "beacon_coverage_signal", value: "weak", observedCycle: 5, source: "c5-emergency-consolidation" }] },
 ];
 
 // Authority courses (4)
@@ -187,8 +187,10 @@ function buildC5Packages(): SignalPackage[] {
       for (const authority of C5_AUTHORITY) {
         for (const attribution of C5_ATTRIBUTION) {
           const obsMap = new Map<string, V2RavellanObservation>();
-          for (const o of beacon.observations) obsMap.set(o.signal, o);
-          for (const o of reserve.observations) obsMap.set(o.signal, o);
+          const coverage = beacon.label === "visible-reinforce" ? beacon.observations
+            : reserve.label === "keep-reserve-forward" ? reserve.observations
+              : beacon.label === "quiet-reinforce" ? [] : reserve.observations;
+          for (const o of coverage) obsMap.set(o.signal, o);
           for (const o of authority.observations) obsMap.set(o.signal, o);
           for (const o of c5DiscoveryObs(beacon.label, attribution.label)) obsMap.set(o.signal, o);
           for (const o of c5DenialObs(beacon.label)) obsMap.set(o.signal, o);
@@ -224,13 +226,13 @@ function activeObservations(
   cycle: number,
 ): V2RavellanObservation[] {
   const newest = new Map<string, V2RavellanObservation>();
-  for (let c = 0; c < packages.length && c < cycle; c++) {
+  for (let c = 0; c < packages.length && c + 1 < cycle; c++) {
     const pkg = packages[c];
     if (!pkg) continue;
     for (const obs of pkg.observations) {
       const lifetime = OBS_LIFETIME[obs.signal] ?? 1;
-      // Observation at cycle c+1 is active through cycle c+1 + lifetime - 1
-      const activeThrough = (c + 1) + lifetime - 1;
+      // Observation at cycle c+1 first becomes active the following cycle
+      const activeThrough = (c + 1) + lifetime;
       if (cycle <= activeThrough) {
         newest.set(obs.signal, obs);
       }
@@ -326,11 +328,11 @@ function enumerateRawHistories(): RawHistory[] {
 
               for (let cycle = 1; cycle <= 6; cycle++) {
                 // Compute active observations at this cycle
-                const activePkgs = packages.slice(0, cycle);
-                const active = activeObservations(activePkgs, cycle);
+                const active = activeObservations(packages, cycle);
 
                 // Add reserve exhaustion if applicable
-                const reserveObs = reserveExhaustionObs(packages, cycle);
+                const reserveObs = [3, 4].filter((observedCycle) => observedCycle < cycle && cycle <= observedCycle + 2)
+                  .flatMap((observedCycle) => reserveExhaustionObs(packages, observedCycle)).slice(-1);
                 const allObs = [...active, ...reserveObs];
 
                 // Get decision from #99 policy
@@ -828,7 +830,7 @@ test("STATE-SPACE: enumerate all 62,208 raw histories", { timeout: 120000 }, () 
 test("STATE-SPACE: collapse to exactly 257 projections", () => {
   const histories = getCachedHistories();
   const projections = getCachedProjections();
-  assert.equal(projections.length, 628, `Expected 628 projections, got ${projections.length}`);
+  assert.equal(projections.length, 257, `Expected 257 projections, got ${projections.length}`);
   console.log(`STATE-SPACE: ${projections.length} projections`);
   
   // Verify each projection has at least one raw history
@@ -839,7 +841,7 @@ test("STATE-SPACE: collapse to exactly 257 projections", () => {
 
 test("STATE-SPACE: expand to exactly 514 base schedules", () => {
   const schedules = getCachedSchedules();
-  assert.equal(schedules.length, 1256, `Expected 1256 schedules, got ${schedules.length}`);
+  assert.equal(schedules.length, 514, `Expected 514 schedules, got ${schedules.length}`);
   console.log(`STATE-SPACE: ${schedules.length} base schedules (${schedules.length / 2} projections × 2 focused-staging states)`);
 });
 
@@ -891,19 +893,13 @@ test("STATE-SPACE: per-cycle headline state counts", () => {
 });
 
 test("STATE-SPACE: max occurrence counts", () => {
-  const histories = getCachedHistories();
-  const schedules = getCachedSchedules();
-  
+  const histories = new Map(getCachedHistories().map((history) => [history.projectionKey, history]));
   let maxHistory = 0, maxAssessment = 0, maxWarning = 0, maxPublic = 0;
-  const step = Math.max(1, Math.floor(schedules.length / 50));
-  
-  for (let i = 0; i < schedules.length; i += step) {
-    const sched = schedules[i];
-    const hist = histories.find(h => h.projectionKey === sched.projectionKey);
-    if (!hist) continue;
-    const { occurrences } = deriveRefEvidence(hist, sched.hasFocusedStaging);
+  for (const schedule of getCachedSchedules()) {
+    const history = histories.get(schedule.projectionKey);
+    assert.ok(history);
+    const { occurrences } = deriveRefEvidence(history, schedule.hasFocusedStaging);
     maxHistory = Math.max(maxHistory, occurrences.length);
-    
     const superseded = computeSuperseded(occurrences);
     for (let c = 1; c <= 6; c++) {
       maxAssessment = Math.max(maxAssessment, roleCurrent(occurrences, "assessment", c, superseded).length);
@@ -911,7 +907,7 @@ test("STATE-SPACE: max occurrence counts", () => {
       maxPublic = Math.max(maxPublic, roleCurrent(occurrences, "public-case", c, superseded).length);
     }
   }
-  
+
   console.log(`STATE-SPACE: max history=${maxHistory}, assessment-current=${maxAssessment}, warning-current=${maxWarning}, public-current=${maxPublic}`);
   assert.equal(maxHistory, 7, "Max 7 occurrences");
   assert.equal(maxAssessment, 4, "Max 4 assessment-current");
@@ -1081,3 +1077,51 @@ test("STATE-SPACE MUTATION: missing definition is rejected", () => {
 
 
 
+
+test("STATE-SPACE: production landing result upgrades all 138 focused-positive C5 projections", async () => {
+  const { kestrelCollectionModel, kestrelHqBeliefModelDigest, v2EvidenceDefinitionMap } = await import("@brass-ledger/content");
+  const { deriveV2BaseHqBeliefAtCycle } = await import("./v2-hq-belief");
+  const { createLiveProjectionContext } = await import("./v2-hq-verified-context");
+  const { v2OpeningCampaignRecords } = await import("@brass-ledger/shared");
+  type Session = import("@brass-ledger/shared").V2Session;
+  const examples = new Map(getCachedHistories().map((history) => [history.projectionKey, history]));
+  let strengthened = 0;
+  let narrowed = 0;
+  for (const history of examples.values()) {
+    if (history.decisions[3]?.nextPreparation === "none") continue;
+    const initialState: Session["state"] = {
+      cycle: 1, seed: "state-space-fixture", standingIntent: null, campaign: v2OpeningCampaignRecords,
+      ravellan: { posture: history.openingPosture, preparation: history.openingPreparation, observations: [] },
+    };
+    // Reference histories enumerate the producer domain, not submitted player
+    // commands. These projections test production occurrence semantics only.
+    const actionLedger = history.decisions.slice(0, 5).map((decision, index) => ({
+      kind: "ravellan-decision", cycle: index + 1, decision, preRevision: index * 2 + 1,
+      postRevision: index * 2 + 2, postStateHash: v2Sha256({ index, decision }),
+    }));
+    const commands = [
+      { kind: "command-set", commandSet: { cycle: 2 }, finalOrders: [{ orderId: history.c2ShippingCourse }] },
+      { kind: "command-set", commandSet: { cycle: 3 }, finalOrders: [{ orderId: "focus-staging-collection" }] },
+    ];
+    const context = (collect: boolean) => createLiveProjectionContext({
+      initialState,
+      initialStateDigest: v2Sha256(initialState),
+      actionLedger: [...actionLedger, ...commands, ...(collect ? [{
+        kind: "command-set", commandSet: { cycle: 4 }, finalOrders: [],
+        preRevision: 8, postRevision: 9, postStateHash: v2Sha256("landing-fixture"),
+        postState: { latticeTasks: [{ cycle: 4, target: "landing-force-staging" }] },
+      }] : [])],
+    } as unknown as Session, 5);
+    const digest = kestrelHqBeliefModelDigest();
+    const base = deriveV2BaseHqBeliefAtCycle(context(false), 5, v2EvidenceDefinitionMap, digest, kestrelCollectionModel);
+    const collection = deriveV2BaseHqBeliefAtCycle(context(true), 5, v2EvidenceDefinitionMap, digest, kestrelCollectionModel);
+    assert.ok(base.kind === "ready" && collection.kind === "ready");
+    const before = base.snapshot.assessment;
+    const after = collection.snapshot.assessment;
+    assert.equal(after.direction, "preparation");
+    if (before.direction === "preparation" && before.picture === "weak" && after.picture === "coherent") strengthened += 1;
+    else if (before.direction === "unclear" && before.picture === "conflicted" && after.picture === "weak") narrowed += 1;
+    else assert.fail(`Unexpected assessment change for ${history.projectionKey}: ${before.direction}/${before.picture} → ${after.direction}/${after.picture}`);
+  }
+  assert.deepEqual({ strengthened, narrowed }, { strengthened: 118, narrowed: 20 });
+});

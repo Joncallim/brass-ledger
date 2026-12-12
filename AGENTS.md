@@ -1,102 +1,42 @@
-# Brass Ledger Agent Guide
+# AGENTS.md — Brass Ledger (for Codex and other non-Claude agents)
 
-## Purpose
+Start here: **`docs/handoff/CODEX-HANDOFF.md`** is the current state of the work and the next steps.
 
-Brass Ledger is a headless-first strategic leadership simulator. The
-deterministic TypeScript engine and shared schemas are authoritative; the CLI,
-Fastify server, browser workbench, and desktop shell are clients of those rules.
+## Binding project rules
 
-## Current Product Priority — V2 Fun-First Prototype
+The project rules live in `CLAUDE.md`, section **"Brass Ledger Rules (from the former AGENTS.md)"**.
+They bind every agent, not only Claude: read that section before changing anything. In short:
 
-Before V2 implementation, read `Brass Ledge Documentation/GROCER/POTATO/V2/README.md`
-and its numbered contracts. The current Briefing → Memos → Chiefs → Final Review
-interaction is not a protected product invariant. V1 deterministic replay,
-save/import/export, server-authoritative mutation, stale-write rejection, and
-headless boundaries remain protected.
+- Simulation rules only in `packages/sim`; shared contracts and Zod schemas only in `packages/shared`;
+  scenario content only in `packages/content`.
+- Preserve deterministic turn resolution, replay hashes and replay validation. A persisted V2 format
+  change bumps the prototype version once, with no silent reinterpretation or migration. V1 stays untouched.
+- The server owns authoritative session mutation (`expectedRevision` stale-write rejection). Keep the
+  headless runner free of browser and server state.
+- Replay/hash, save-format, concurrency, accepted-risk, import/export and file-path changes need an
+  independent adversarial review before they are called done.
+- V2 fun-first prototype priority: no new scenarios, graphics, doctrine, tutorials or meta-progression
+  before the V2 human gate. Do not invent unspecified gameplay rules: escalate them.
+- Never use real user save directories in tests. Signing credentials never enter the repo.
 
-Until the V2 human gate passes, do not expand scenarios, graphics, doctrine,
-tutorials, unrelated presentation polish, meta-progression, or generic plugin
-frameworks. Escalate unspecified gameplay decisions; do not invent them. A
-green automated gate cannot close a human fun gate.
-
-## Read First
-
-Start with `README.md`, then the affected workspace manifests and tests. For
-design or content contracts, use the canonical Obsidian vault index at
-`Brass Ledge Documentation/GROCER/GROCER.md` and the implementation-facing
-POTATO documents linked from the README.
-
-## Non-Negotiable Invariants
-
-- Keep simulation rules in `packages/sim`; do not reimplement them in UI, API,
-  CLI, or desktop layers.
-- Preserve deterministic turn resolution, replay hashes, and replay validation.
-- Shared serializable contracts and Zod schemas live in `packages/shared`.
-- Scenario content belongs in `packages/content` and must pass reference and
-  doctrine reachability validation.
-- The server owns authoritative session mutation. Preserve `expectedRevision`
-  stale-write rejection; do not restore whole-session client saves.
-- Preserve accepted-risk semantics. Supplied inputs require explicit accepted
-  risk overrides unless an operator deliberately selects unattended acceptance.
-- Keep saves migration-safe and compatible across CLI and server flows.
-- Do not couple the portable headless runner to browser or server state.
-
-## Repository Map
-
-- `packages/sim`: turn resolver, preview, replay, and engine tests.
-- `packages/shared`: schemas, contracts, readouts, and advisor helpers.
-- `packages/content`: scenarios and content validation.
-- `packages/headless`: common CLI/API campaign runner.
-- `packages/save-store`: local save persistence.
-- `packages/asset-pipeline`: generated asset handling.
-- `apps/cli`: compiled headless command.
-- `apps/server`: Fastify API and authoritative sessions.
-- `apps/web`: React/Tailwind workbench.
-- `desktop`: Electron packaging shell.
-- `scripts`: release, documentation, and generated-asset validators.
-
-## Focused Routing And Ownership
-
-- Simulation, replay, or balance: one domain implementer plus an independent
-  determinism/replay reviewer.
-- Schema changes: one contract owner coordinates all consumers and compatibility
-  tests before client work proceeds.
-- Session/save/API work: one backend owner plus a concurrency, migration, and
-  filesystem review.
-- Browser or desktop work: keep the client owner separate from engine ownership;
-  verify behavior through public contracts.
-- Content work: one content owner runs content validation and checks downstream
-  readouts. Documentation taxonomy changes also need GROCER/POTATO validation.
-- Release work: use a release owner and independent artifact smoke check.
-- One writer per file; QA and review remain read-only unless handed a fix.
+The design authority is the GROCER vault, `Brass Ledge Documentation/GROCER/` (V2 contracts in
+`GROCER/POTATO/V2/`, read in numeric order). Where a story file and a contract disagree, the contract wins.
 
 ## Validation
 
-Use workspace-specific tests while iterating. The standard repository gate is:
-
 ```bash
+npm ci                      # first, on a fresh checkout
 npm run lint:grocer
 npm run lint:content
-npm test
+npm test                    # node:test via tsx, not Vitest
 npm run build
 ```
 
-Useful focused evidence:
+The map-room prototype (`prototypes/map-room/`, not a workspace) has its own gate:
+`npm ci && npm test && npm run build && npm run test:browser` inside that folder.
 
-```bash
-npm run replay:demo
-npm run build --workspace @brass-ledger/cli
-npm run run --workspace @brass-ledger/cli -- --turns 1 --json --sprites --validate
-```
+## About `.claude/`
 
-For generated assets run `npm run lint:assets`. Run `npm run release` only when
-the task concerns the distributable artifact; it is broader than a normal code
-check.
-
-## Risk Triggers
-
-Require independent adversarial review for replay/hash changes, save migrations,
-session deletion, revision/concurrency behavior, accepted-risk handling, file
-paths, import/export, release replacement, or signing/notarization. Never use
-real user save directories for tests. Signing credentials remain external and
-must never enter the repository, logs, fixtures, or delegated prompts.
+`.claude/`, `design/`, `docs/`, `production/` and `studio-tests/` come from Claude Code Game Studios.
+Its skills, agents and hooks run only in Claude Code. Codex does not need them: the story files under
+`production/epics/` are plain Markdown and are the work queue.
