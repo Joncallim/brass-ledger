@@ -45,6 +45,33 @@ test("two groups with the same evidence instance cannot support Hold And Expose"
   assert.ok(!getV2TerminalRoutes(joint, "pressure-receding", duplicate).includes("hold-and-expose"));
 });
 
+test("coordination explains the actual joint option across every terminal defence and partner position", () => {
+  for (const crisis of ["seizure-underway", "threshold-confrontation", "pressure-receding"] as const)
+  for (const partnerAuthority of ["none", "unilateral", "joint", "concession"] as const)
+  for (const partnerConsent of ["cooperative", "uneasy", "conditional", "withdrawn"] as const)
+  for (const reserveCondition of ["usable", "strained", "brittle"] as const)
+  for (const beaconExposure of ["contained", "thin", "open"] as const)
+  for (const beaconPreparation of ["routine", "prepared"] as const)
+  for (const intel of [none, warning]) {
+    const state = { ...v2OpeningCampaignRecords, partnerAuthority, partnerConsent, reserveCondition, beaconExposure, beaconPreparation };
+    const { coordination } = getV2TerminalContext(state, crisis, intel);
+    const offered = getV2TerminalOffers(state, crisis, intel).some(({ route }) => route === "joint-visible-denial");
+    assert.equal(coordination === "joint" || coordination === "concession", offered);
+    if (partnerConsent === "withdrawn") assert.equal(coordination, "withdrawn");
+    else if (partnerAuthority === "none" || partnerAuthority === "unilateral") assert.equal(coordination, "unavailable");
+    else if (reserveCondition === "brittle") assert.equal(coordination, "brittle");
+    else if (crisis === "pressure-receding") assert.equal(coordination, "receding");
+    else if (crisis === "seizure-underway" && beaconExposure === "open" && beaconPreparation === "routine") {
+      assert.equal(coordination, "exposed");
+    } else {
+      const adequate = crisis === "threshold-confrontation"
+        ? beaconExposure !== "open" || beaconPreparation === "prepared"
+        : beaconExposure !== "open" && beaconPreparation === "prepared" && intel.warning.state === "usable";
+      assert.equal(coordination, partnerConsent === "cooperative" && adequate ? "unneeded" : partnerAuthority);
+    }
+  }
+});
+
 test("the threshold offer discloses overreaction for a concession or an exhausted reserve, without counting inherited costs twice", () => {
   const crisis = "threshold-confrontation";
   const paid: V2CampaignRecords = { ...joint, partnerAuthority: "concession", politicalConcession: "active" };

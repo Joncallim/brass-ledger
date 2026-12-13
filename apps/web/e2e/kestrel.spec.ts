@@ -343,6 +343,7 @@ test("standing down and an emergency can each be the only option, with different
   const quiet = await resumeFixture(page, { seed: "kestrel-lab-2", fifth: quietForward });
   expect(quiet).toMatchObject({ kind: "confrontation", crisis: "pressure-receding", routes: ["quiet-denial"] });
   await expect(finalResponse(page)).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Confirm the only remaining response" })).toBeVisible();
   await expect(page.locator(".responses")).toContainText("As pressure lifts");
   await page.getByRole("radio", { name: /Quiet denial/ }).check();
   const won = await commit(page, true);
@@ -353,6 +354,7 @@ test("standing down and an emergency can each be the only option, with different
   });
   expect(emergency).toMatchObject({ kind: "confrontation", crisis: "seizure-underway", routes: ["emergency-mobilisation"] });
   await expect(finalResponse(page)).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Confirm the only remaining response" })).toBeVisible();
   await page.getByRole("radio", { name: /Emergency mobilisation/ }).check();
   const lost = await commit(page, true);
   expect(lost.view.play.debrief!.outcome).toMatchObject({ classification: "political-defeat", beaconHeld: true, partnerAccess: false });

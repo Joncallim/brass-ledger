@@ -42,3 +42,20 @@ test("the commander can review at the cap, correct incompatible turn 5 orders an
   const ending = log.slice(log.indexOf("Outcome —"));
   assert.equal(play(["--replay", file]).trim(), ending.trim());
 });
+
+test("a single final response asks for confirmation and explains why joint action would add nothing", () => {
+  const commands = [
+    2, 1, 3, 1,               // Partnership, shipping, reserve strain, quiet.
+    3, 2, "",                 // Keep the intelligence team.
+    1, 2, 3, 2, "",           // Escort quietly and protect Lattice.
+    1, 2, 4, 2, "",           // Hold and finish Lattice.
+    2, 2, "",                 // Ask about pressure vessels.
+    1, 2, 2, 2, 4, 2, "",     // Reinforce quietly, consolidate and ask about landing forces.
+    1, "",
+  ];
+  const log = play(["--seed", "dawn-3507"], commands.join("\n"));
+  assert.match(log, /already fully behind us.*spend reserves/);
+  assert.match(log, /Only one response remains\. Confirm it to finish the campaign\./);
+  assert.doesNotMatch(log, /Choose the final response\./);
+  assert.match(log, /Outcome — Strategic success/);
+});

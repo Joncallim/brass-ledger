@@ -115,7 +115,7 @@ const opponentRecord: Record<V2RavellanDecisionLedgerEntry["decision"]["matchedP
   "T-5": "Ravellan continued testing the coalition through commercial shipping.",
   "R6-1": "Its preparations were complete. Ravellan tried to seize Beacon.",
   "R6-2": "Ravellan stopped short of a seizure and challenged control of the channel openly.",
-  "R6-3": "Pressure was the operation. Ravellan challenged us openly without attempting a seizure.",
+  "R6-3": "Ravellan wanted to force a reaction. It challenged us openly without trying to seize Beacon.",
   "R6-4": "Ravellan saw a gap in coverage or coalition unity and tested our control openly.",
   "R6-5": "The test revealed no obvious opening. Ravellan withdrew from the immediate confrontation.",
 };
@@ -124,7 +124,7 @@ export const kestrelStory = {
   opening: {
     situation: "You command the coalition in Kestrel Strait. Beacon, our relay in the shipping channel, operates with the local partner’s permission. Ravellan is harassing ships. We don’t yet know whether it intends to seize the relay.",
     mission: "Hold Beacon and keep the partner’s permission to operate.",
-    command: "Your staff follows these instructions for five turns. Each turn you can change two orders. Unused changes expire. You make the final decision on turn 6.",
+    command: "For five turns, your staff follows these instructions. You can change up to two orders each turn. Unused changes expire. On turn 6 you authorise the response. Your earlier orders may leave only one option.",
     direction,
   },
   turns: [
@@ -136,11 +136,25 @@ export const kestrelStory = {
     ["The confrontation", ""],
   ],
   pressure: {
-    continuing: "Ships are still being shadowed in the channel.",
+    continuing: "Ravellan is shadowing merchant ships in the channel.",
     contradictory: "Reports from the water conflict with Ravellan’s public statements.",
     thinning: "Activity in the shipping lanes has levelled off. Movements farther out are hard to read.",
-    easing: "Patrols have pulled back from the channel. It is too soon to say why.",
+    easing: "Ravellan’s patrols have pulled back from the channel. It is too soon to say why.",
   },
+  sustainedPressure: {
+    continuing: "Ravellan has shadowed merchant ships for {turns} turns in a row.",
+    contradictory: "For {turns} turns, reports from the water have contradicted Ravellan’s public statements.",
+    thinning: "Activity in the shipping lanes has been steady for {turns} turns. Movements farther out remain hard to read.",
+    easing: "Ravellan’s patrols have kept their distance for {turns} turns. The lull alone tells us little about their intentions.",
+  },
+  // Debrief only. Staying ready is different from reaching readiness for the first time.
+  holdingReady: {
+    "GP-2": "Ravellan saw weak coverage and kept its forces ready to seize Beacon.",
+    "GP-5": "Ravellan kept its forces ready out of sight of the shipping lanes.",
+    "CF-1": "Seeing weak coverage and a divided coalition, Ravellan returned to its plan to seize Beacon. Its forces were still ready.",
+  },
+  sustainedReadiness: "Ravellan remained ready for another turn. Its forces stayed out of sight of the shipping lanes.",
+  continuedPause: "Ravellan kept the pressure campaign on hold for {turns} turns in a row. It still saw signs of resistance or unity.",
   crises: {
     "seizure-underway": "An attempt to seize Beacon is under way.",
     "threshold-confrontation": "Ravellan is openly challenging coalition control of Beacon.",

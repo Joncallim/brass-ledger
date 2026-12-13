@@ -54,11 +54,23 @@ Other findings to watch during play include the following.
 
 The [browser tests](../../../apps/web/e2e/kestrel.spec.ts) use real saves and real decisions. They cover individual orders, delegation, stale tabs, interruption before and after a save, keyboard play, claim disclosure, warning changes, the three reachable results and altered replay rejection. [Component tests](../../../apps/web/test/kestrel-intelligence.test.tsx) also exercise four intelligence displays that the current campaign cannot produce. No hidden test state is available through the game.
 
+## Independent automated playthroughs
+
+Three reviewers played the packaged text campaign with different seeds. Each saw the ordinary opening and chose orders without seeing the rules or the other runs. The table records software tests. Keep these seeds and results separate from human evidence.
+
+| Seed | What happened | Change prompted by the run |
+| --- | --- | --- |
+| `tide-6728` | A coordinated patrol preserved consultation. A direct warning arrived, but the reserve was brittle. Quiet denial held Beacon at a cost. | The debrief now distinguishes completing preparations from staying ready. |
+| `dawn-3507` | The commander asked about pressure vessels, then landing forces. A cooperative partner and an adequate defence left no benefit in an additional joint response. | The last briefing explains why joint authority can exist without a joint option. |
+| `beam-2290` | The commander chose the same conventional orders as the second reviewer with different standing instructions and a different first intelligence question. Both won cleanly. | The report identifies whose patrols pulled back and how long the lull has lasted. The final prompt acknowledges when only confirmation remains. |
+
+All three original decision sequences were played again on `kestrel-prototype-3` with identical turn records and results. The revised story has its own identity. Earlier archives must stay with their original build. The six-turn rules and save format are unchanged.
+
 ## Human study status
 
 No fresh-player results have been recorded. Keep machine and reviewer findings out of the [human register](../../../Brass%20Ledge%20Documentation/GROCER/POTATO/V2/80-HUMAN-PLAYTESTS.md).
 
-1. Resolve the lab findings. Then use the [study protocol](../../../Brass%20Ledge%20Documentation/GROCER/POTATO/V2/35-HUMAN-PLAYTEST-HARNESS.md) with **three fresh players**. Keep this page, the gallery, example replays and audit away from participants. Give only the neutral introduction. Let each person play without coaching.
+1. Resolve the lab findings. Then use the [study protocol](../../../Brass%20Ledge%20Documentation/GROCER/POTATO/V2/35-HUMAN-PLAYTEST-HARNESS.md) with **three fresh players** in the [plain-text campaign](../../../README.md#play-kestrel-strait-in-the-terminal). Keep this page, the gallery, example replays and audit away from participants. Give only the neutral introduction. Let each person play without coaching.
 2. Stop and redesign if at least two cannot explain a major consequence, at least two cannot form a next plan, or at least two have no voluntary desire to continue while a decision remains. Repeated severe qualitative problems also stop progression.
 3. After browser acceptance, outcome coverage and protocol review, recruit **eight different fresh players** for the [formal study](../../../Brass%20Ledge%20Documentation/GROCER/POTATO/V2/40-EVALUATION-CONTRACT.md). The product owner evaluates the evidence. Test passes and simulated players cannot satisfy this gate.
 

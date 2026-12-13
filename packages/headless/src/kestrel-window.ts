@@ -147,7 +147,10 @@ const coordinationText = {
   unavailable: "We do not have the partner’s authority for joint action.",
   brittle: "Our partner can act with us, but the reserve is too depleted for a joint response.",
   concession: "The concession secured joint authority. Its political cost remains.",
-  joint: "The partner has authorised joint action where it would change the situation.",
+  joint: "The partner has authorised joint action.",
+  unneeded: "The partner is already fully behind us. A joint show of force would spend reserves without improving our defence or their support.",
+  exposed: "The partner agreed to act with us, but Beacon is exposed and we have no defence plan to put into action together.",
+  receding: "The partner agreed to act with us. With the threat receding, there is no need to call on them.",
 };
 const sourceText = {
   used: "The protected source has already been exposed.",
@@ -217,6 +220,9 @@ export function safeCampaignWindow(cut: V2RavellanDecisionLedgerEntry, context: 
   const staff = deriveKestrelStaffAdvice(context, content.recommendation);
   const targets = getV2LatticeTargets(cut.postState, content.recommendation.collection);
   const authored = content.recommendation.agenda[cycle as 1 | 2 | 3 | 4 | 5];
+  const pressure = !intel.pressure ? null : intel.pressureTurns > 1
+    ? story.sustainedPressure[intel.pressure].replace("{turns}", String(intel.pressureTurns))
+    : story.pressure[intel.pressure];
   const issues = staff.agenda.map((issue, index) => {
     const courses = authored.find((item) => item.id === issue.id)!.courses;
     const advice = staff.advice[index]!;
@@ -232,7 +238,7 @@ export function safeCampaignWindow(cut: V2RavellanDecisionLedgerEntry, context: 
   });
   return v2CampaignWindowSchema.parse({
     ...common, kind: "command", attention: 2, issues,
-    situation: [intel.pressure && story.pressure[intel.pressure], situation].filter(Boolean).join(" "),
+    situation: [pressure, situation].filter(Boolean).join(" "),
     collection: targets[0] ? { defaultTarget: targets[0], targets, previous: latticeTasks[0]?.target ?? null, questions: story.questions } : null,
     ...publicClaim(intel, staff.attributionClaim !== null, content),
   });

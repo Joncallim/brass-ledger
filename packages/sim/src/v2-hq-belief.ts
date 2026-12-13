@@ -459,12 +459,19 @@ export function deriveV2CampaignIntelligence(
   const { output, occurrences, previous } = deriveBeliefCut(context, cycle, model.definitions, model.beliefDigest, model.collection);
   if (output.kind !== "ready") throw new Error("The command briefing is not ready.");
   const { snapshot } = output;
+  // Count only the uninterrupted run of the same public situation up to this
+  // briefing. Its duration never feeds the evidence or recommendation models.
+  const pressure = visiblePressure(context, cycle);
+  let pressureTurns = 0;
+  while (pressure && cycle > pressureTurns && visiblePressure(context, cycle - pressureTurns) === pressure) {
+    pressureTurns++;
+  }
   return {
     snapshot,
     receipt: collectionReceipt(context, cycle, occurrences, model.collection),
     caseSupport: campaign.attributionSourceState === "unspent" ? publicCaseSupport(snapshot, occurrences) : null,
     heldCaseChange: heldCaseChange(context, snapshot, previous, occurrences),
-    pressure: visiblePressure(context, cycle),
+    pressure, pressureTurns,
   } as const;
 }
 

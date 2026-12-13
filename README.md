@@ -21,7 +21,7 @@ The launcher opens `http://127.0.0.1:4318/kestrel/`. Keep the terminal open and 
 - Choose **Begin campaign** and give the staff four instructions. On each of the first five turns, leave their orders alone or change up to two. **Review orders** shows commitments and costs before you confirm.
 - Issued orders save locally. Use the same browser profile and address to resume. Closing a draft discards unissued changes.
 - On turn six, choose a response and read the outcome. The debrief compares the reports you had with what Ravellan actually did. **Save replay** exports the full record, including the opponent’s history. **Campaigns & replays** opens a completed record from the same build as a separate campaign.
-- The prototype version is `0.8.0-prototype`. Older V2 saves remain untouched and cannot be loaded into this version.
+- The prototype version is `0.8.0-prototype` with story content `kestrel-prototype-3`. Saves and replays must match both. Older V2 records remain untouched.
 
 The [playtest notes](production/epics/brass-ledger-v2-kestrel-strait-slice/ALPHA-PLAYTEST.md) describe the current limits, the human study and the open ending decision. The [packaging guide](scripts/kestrel/README.md) covers offline downloads.
 

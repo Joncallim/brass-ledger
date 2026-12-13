@@ -10,7 +10,7 @@ import { kestrelCollectionModel, kestrelCollectionModelDigest } from "./v2-kestr
 import { KESTREL_HQ_BELIEF_SCENARIO_ID, kestrelHqBeliefModelDigest, kestrelHqBeliefModelV1 } from "./v2-kestrel-hq-belief";
 
 const resolvedBundles = new WeakSet<object>();
-const contentVersion = "kestrel-prototype-2";
+const contentVersion = "kestrel-prototype-3";
 
 function digest(value: unknown): string {
   return createHash("sha256").update(canonicalV2Json(value)).digest("hex");

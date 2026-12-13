@@ -66,7 +66,9 @@ export function getV2TerminalContext(state: V2CampaignRecords, crisis: V2CrisisF
       ? facts.quietClean ? "clean" : facts.quietLate ? "late" : !facts.controlled ? "exposed" : "unprepared"
       : facts.threshold ? facts.credible ? "prepared" : "exposed" : "receding",
     coordination: !facts.access ? "withdrawn" : !facts.alliance ? "unavailable" : state.reserveCondition === "brittle" ? "brittle"
-      : state.partnerAuthority === "concession" ? "concession" : "joint",
+      : facts.routes.includes("joint-visible-denial") ? state.partnerAuthority === "concession" ? "concession" : "joint"
+      : crisis === "pressure-receding" ? "receding"
+      : facts.seizure && !facts.credible ? "exposed" : "unneeded",
     source: state.attributionSourceUse.state === "used" ? "used" : !facts.sourceUse ? "unsupported"
       : facts.routes.includes("hold-and-expose") ? "available"
       : !facts.access || (facts.seizure && !(facts.prepared && facts.controlled)) ? "inadequate" : "unneeded",

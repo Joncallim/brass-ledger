@@ -121,7 +121,7 @@ function Responses({ current, route, setRoute }: {
 }) {
   return <section className="responses">
     <div className="eyebrow"><Icon name="operations" size={17}/>Final decision</div>
-    <h2>{current.routes.length === 1 ? "One response remains" : "Choose your response"}</h2>
+    <h2>{current.routes.length === 1 ? "Confirm the only remaining response" : "Choose your response"}</h2>
     <p>{current.routeContext.join(" ")}</p>
     <Claim current={current}/>
     <fieldset className="choice-list">

@@ -173,10 +173,29 @@ export function consequence(
 }
 
 // Only called after the final response has passed trusted replay.
-function hiddenHistory(entry: V2RavellanDecisionLedgerEntry, content: Content) {
+function hiddenHistory(decisions: V2RavellanDecisionLedgerEntry[], content: Content) {
+  let pauseTurns = 0;
+  return decisions.map((entry, index) => {
+    const decision = entry.decision;
+    pauseTurns = decision.action === "pause_consolidate" ? pauseTurns + 1 : 0;
+    const previous = decisions[index - 1];
+    const stillReady = previous?.preState.ravellan.preparation === "ready" && previous.decision.matchedPolicyRowId === "GP-5";
+    return pastDecision(entry, pauseTurns, stillReady, content);
+  });
+}
+
+function pastDecision(entry: V2RavellanDecisionLedgerEntry, pauseTurns: number, stillReady: boolean, content: Content) {
   const before = entry.preState.ravellan;
   const decision = entry.decision;
-  const result = [content.story.opponentRecord[decision.matchedPolicyRowId]];
+  const row = decision.matchedPolicyRowId;
+  const { story } = content;
+  let report = story.opponentRecord[row];
+  if (before.preparation === "ready" && (row === "GP-2" || row === "GP-5" || row === "CF-1")) {
+    report = row === "GP-5" && stillReady ? story.sustainedReadiness : story.holdingReady[row];
+  } else if (row === "CF-4" && pauseTurns > 1) {
+    report = story.continuedPause.replace("{turns}", String(pauseTurns));
+  }
+  const result = [report];
   if (entry.cycle === 1) result.unshift(content.story.openingPostures[before.posture]);
   if (decision.nextPreparation !== before.preparation && decision.nextPreparation === "ready") result.push("Its preparations were now complete.");
   if (decision.matchedPolicyRowId === "R6-2") result.push(before.preparation === "ready"
@@ -250,6 +269,6 @@ export function debriefFor(session: V2Session, windows: V2CampaignWindow[], cont
   recap.push(`${kestrelLabel(response)} ${effect}.${finalCost}`);
   return kestrelDebriefSchema.parse({
     outcome, response, position: campaignPosition(campaign), recap, whatHqBelieved: windows.map(({ brief }) => brief),
-    whatActuallyHappened: session.actionLedger.filter((entry) => entry.kind === "ravellan-decision").map((entry) => hiddenHistory(entry, content)),
+    whatActuallyHappened: hiddenHistory(session.actionLedger.filter((entry) => entry.kind === "ravellan-decision"), content),
   });
 }

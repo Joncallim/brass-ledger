@@ -161,7 +161,10 @@ async function main() {
         for (const line of window.routeContext) console.log(line);
         const terms = (route: typeof window.routes[number]) => `${kestrelLabel(route)} — ${window.routeTerms[route]}`;
         if (values.demo) window.routes.forEach((route) => console.log(terms(route)));
-        return { route: values.demo ? window.routes[0] : await choose("Choose the final response.", window.routes, terms) };
+        const prompt = window.routes.length === 1
+          ? "Only one response remains. Confirm it to finish the campaign."
+          : "Choose the final response.";
+        return { route: values.demo ? window.routes[0] : await choose(prompt, window.routes, terms) };
       },
       onConsequence(beat) {
         console.log(`\nAfter turn ${beat.cycle} — ${beat.headline}`);

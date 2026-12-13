@@ -176,3 +176,60 @@ test("the same patrol can keep or break a promise, and a joint warning alone nev
   assert.match(silent.headline, /without a joint warning.*broke/);
   assert.doesNotMatch(silent.notices + silent.headline, /public accusation/);
 });
+
+test("a sustained lull stays ambiguous and joint authority can outlast the need for a joint show of force", async () => {
+  for (const seed of ["dawn-3507", "beam-2290"]) {
+    const run = await runKestrelCampaign({
+      content, seed, intent: {
+        mainPriority: "partner-cooperation", redLine: "civilian-shipping", toleratedCost: "reserve-strain",
+        defaultStyle: seed === "dawn-3507" ? "quiet-preparation" : "partner-consultation",
+      },
+      provider(window) {
+        if (window.kind === "confrontation") return { route: window.routes[0] };
+        return draft(window, ["protect-lattice-c1", "quiet-escort", "protect-lattice-c2", "hold-reserve",
+          "protect-lattice-c3", "quiet-reinforce-beacon", "emergency-consolidation"],
+        window.cycle === 4 && seed === "dawn-3507" ? "auxiliary-tasking" : window.cycle === 5 ? "landing-force-staging" : undefined);
+      },
+    });
+    assert.match(run.windows[2]!.situation, /Ravellan’s patrols have pulled back/);
+    for (const [index, count] of [[3, 2], [4, 3]] as const) {
+      assert.match(run.windows[index]!.situation, new RegExp("kept their distance for " + count + " turns"));
+      assert.match(run.debrief.whatActuallyHappened[index]!, new RegExp("on hold for " + count + " turns"));
+    }
+    const final = run.windows[5]!;
+    assert.equal(final.kind, "confrontation");
+    assert.equal(final.position.partnerAuthority, "joint");
+    assert.deepEqual(final.routes, ["quiet-denial"]);
+    assert.match(final.routeContext.join(" "), /already fully behind us.*spend reserves/);
+    assert.doesNotMatch(JSON.stringify(run.windows), /pressure campaign on hold|opening threat was a bluff|testing for a weakness/);
+    assert.deepEqual(run.debrief, replayKestrelCampaign(run.session, content).debrief);
+  }
+});
+
+test("the debrief distinguishes becoming ready from remaining ready and the briefing explains a depleted reserve", async () => {
+  const run = await runKestrelCampaign({
+    content, seed: "tide-6728", intent: {
+      mainPriority: "partner-cooperation", redLine: "civilian-shipping",
+      toleratedCost: "weaker-deterrence", defaultStyle: "quiet-preparation",
+    },
+    provider(window) {
+      if (window.kind === "confrontation") return { route: window.routes[0] };
+      return draft(window, ["protect-lattice-c1", "protect-lattice-c2", "maintain-current-coverage",
+        "protect-lattice-c3", "visible-reinforce-beacon", "keep-reserve-forward"],
+      window.cycle === 4 ? "landing-force-staging" : undefined);
+    },
+  });
+  const history = run.debrief.whatActuallyHappened;
+  assert.match(history[1]!, /preparations were now complete/);
+  for (const row of history.slice(2, 5)) {
+    assert.match(row, /ready/);
+    assert.doesNotMatch(row, /continued to prepare|pushed ahead with preparations/);
+  }
+  assert.match(history[5]!, /stopped short of a seizure/);
+  const final = run.windows[5]!;
+  assert.equal(final.kind, "confrontation");
+  assert.deepEqual(final.routes, ["quiet-denial"]);
+  assert.match(final.routeContext.join(" "), /reserve is too depleted/);
+  assert.doesNotMatch(JSON.stringify(run.windows), /kept its forces ready|remained ready|preparations were now complete/);
+  assert.deepEqual(run.debrief, replayKestrelCampaign(run.session, content).debrief);
+});
