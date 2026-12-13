@@ -1,13 +1,13 @@
 # Story 004: Complete six-cycle headless run with content identity (#103, #104)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: In Progress
+> **Status**: Complete
 > **Layer**: Core
 > **Type**: Integration
 > **Estimate**: L
 > **Build step**: core
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: 2026-12-12
+> **Last Updated**: 2026-12-13
 
 [See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
 
@@ -37,10 +37,10 @@ server state.
 
 *From the brief's Goal & fail state and Features item 8, made concrete by contract 33:*
 
-- [ ] **AC-1**: A run resolves Kestrel content identity binding both the `kestrel-hq-belief-v1` and `kestrel-collection-v1` semantic digests, and refuses an unresolved or mismatched bundle.
-- [ ] **AC-2**: A complete C1→C6 run for each opening posture passes trusted replay, and identical content identity, bundles, seed, standing intent and provider outputs give identical ledger, persisted state, derived HQ history, Ravellan history and final classification (one of Strategic Success, Costly Success, Political Defeat, Operational Defeat).
-- [ ] **AC-3**: The command provider receives only the player-safe projection (no hidden Ravellan state, source facts, evidence origins, internal enums or oracle); an invalid package or target fails without repair.
-- [ ] **AC-4**: The transcript shows each cycle's safe brief, and the terminal debrief separates "What HQ believed" (equal to the reconstructed historical briefs) from "What was actually happening".
+- [x] **AC-1**: A run resolves Kestrel content identity binding both the `kestrel-hq-belief-v1` and `kestrel-collection-v1` semantic digests, and refuses an unresolved or mismatched bundle.
+- [x] **AC-2**: A complete C1→C6 run for each opening posture passes trusted replay, and identical content identity, bundles, seed, standing intent and provider outputs give identical ledger, persisted state, derived HQ history, Ravellan history and final classification (one of Strategic Success, Costly Success, Political Defeat, Operational Defeat).
+- [x] **AC-3**: The command provider receives only the player-safe projection (no hidden Ravellan state, source facts, evidence origins, internal enums or oracle); an invalid package or target fails without repair.
+- [x] **AC-4**: The transcript shows each cycle's safe brief, and the terminal debrief separates "What HQ believed" (equal to the reconstructed historical briefs) from "What was actually happening".
 
 ---
 
@@ -52,7 +52,7 @@ server state.
 - Provide a bounded, isolated, deterministic batch API for #107; counterfactual cloning never mutates the source run.
 - Reject: persisting or duplicating HQ belief; deriving #100 before adding due #102 evidence; an implicit content singleton; exposing source/internal state to the provider; a provider-authored delegated target; no-task or repeat; deriving the next brief before the Ravellan phase; repairing invalid output; trusting saved state without replay; rewriting history with terminal truth; running the smoke before #107; generic orchestration.
 
-**Open:** which classification each posture produces is #107's question; assert only that the result is one of the four and identical across runs. The terminal runner and replay require a resolved content bundle. It binds both semantic digests, the authored agenda and briefing copy, and the approved reassurance policy.
+The lab (#107) checks which classifications are reachable. This story requires a valid classification and identical results across repeat runs. The terminal runner and replay require a resolved content bundle. It binds both semantic digests, the authored agenda and briefing copy, and the approved reassurance policy.
 
 ---
 
@@ -102,9 +102,9 @@ server state.
 ## Test Evidence
 
 **Story Type**: Integration
-**Required evidence**: `packages/headless/src/v2-campaign.test.ts` (Vitest), passing; plus the repository gate and `npm run build --workspace @brass-ledger/cli`.
+**Required evidence**: `packages/headless/src/v2-campaign.test.ts` (node:test), passing; plus the repository gate and `npm run build --workspace @brass-ledger/cli`.
 
-**Status**: A playable terminal run, trusted replay and focused end-to-end tests passed locally. The interactive CLI completed all six turns, and a completed export reproduced its debrief. The 243-run staff-default sweep covered every standing direction across one seed per opening posture. Hosted verification remains part of closure. The independent design lab (#107) and fresh-player smoke remain separate gates.
+**Status**: A playable terminal run, trusted replay and focused end-to-end tests passed locally. The interactive CLI completed all six turns, and a completed export reproduced its debrief. The 243-run staff-default sweep covered every standing direction across one seed per opening posture. Hosted verification for `4ba704c` passed, including the regular desktop builds. [The lab findings and fresh-player checks](ALPHA-PLAYTEST.md) remain separate from this story.
 
 ---
 

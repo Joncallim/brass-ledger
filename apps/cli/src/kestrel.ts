@@ -1,11 +1,11 @@
 import { createInterface } from "node:readline";
 import { readFile, writeFile } from "node:fs/promises";
-import { resolveKestrelContent } from "@brass-ledger/content";
 import { parseArgs } from "node:util";
-import { kestrelLabel, replayKestrelCampaign, runKestrelCampaign, type KestrelCampaignRun } from "@brass-ledger/headless";
+import { resolveKestrelContent } from "@brass-ledger/content";
+import { replayKestrelCampaign, runKestrelCampaign, type KestrelCampaignRun } from "@brass-ledger/headless";
 import {
-  v2DefaultStyleSchema, v2MainPrioritySchema, v2RedLineSchema, v2ToleratedCostSchema,
-  type V2CampaignWindow, type V2IssueDisposition,
+  kestrelLabel, kestrelLatticeLabel, kestrelReports, v2DefaultStyleSchema, v2MainPrioritySchema, v2RedLineSchema, v2ToleratedCostSchema,
+  type V2CampaignWindow, type V2IssueDisposition, type V2LatticeTarget, type KestrelDraftReview,
 } from "@brass-ledger/shared";
 
 const baseline = {
@@ -13,33 +13,110 @@ const baseline = {
   toleratedCost: "weaker-deterrence", defaultStyle: "partner-consultation",
 } as const;
 
-function showBrief(window: V2CampaignWindow) {
-  const { brief, position } = window;
-  console.log(`\nTurn ${window.cycle} — ${window.situation}\n`);
-  console.log(`${brief.heading}: ${brief.judgement}`);
-  for (const report of brief.basis) console.log(`  ${report.report}\n    ${report.source}. ${report.limitations.join(" ")}`);
-  for (const report of brief.contrary) console.log(`  Contrary report: ${report.report} ${report.limitations.join(" ")}`);
-  console.log(`Gap: ${brief.gap}\n${brief.watch}\n${brief.warning.text}`);
-  if (brief.warning.report) console.log(`Warning source: ${brief.warning.report.report} ${brief.warning.report.limitations.join(" ")}`);
-  if (brief.update) console.log(brief.update);
-  if (brief.newCollectionReport) console.log(`New collection report: ${brief.newCollectionReport.report} ${brief.newCollectionReport.limitations.join(" ")}`);
-  console.log(`Beacon: ${position.beaconExposure} / ${position.beaconPreparation}. Reserve: ${position.reserveCondition}. Partner: ${position.partnerConsent}. Consultation: ${position.consultationPromise}.`);
-  if (window.claim) console.log(`${window.claim} ${window.claimCost ?? ""}`);
+function showPosition(position: V2CampaignWindow["position"]) {
+  console.log(`Beacon · ${position.beaconExposure} exposure, ${position.beaconPreparation} defence. Reserve · ${position.reserveCondition}.`);
+  console.log(`Partner · ${position.partnerConsent}. Consultation · ${position.consultationPromise}. Authority · ${position.partnerAuthority}.`);
+  console.log(`Lattice · ${kestrelLatticeLabel(position.latticeInvestment)}. Liaison · ${position.liaisonObligation}. Concession · ${position.politicalConcession}.`);
+  if (position.usedClaim) console.log(`Source exposed on turn ${position.usedClaim.turn}. ${position.usedClaim.claim}`);
 }
 
-function showEnding({ debrief }: KestrelCampaignRun) {
-  console.log(`\nOutcome — ${kestrelLabel(debrief.outcome.classification)}`);
-  console.log(`Beacon ${debrief.outcome.beaconHeld ? "held" : "lost"}. Partner access ${debrief.outcome.partnerAccess ? "survived" : "was withdrawn"}.`);
-  if (debrief.outcome.severeCosts.length) console.log(`Severe costs: ${debrief.outcome.severeCosts.map(kestrelLabel).join(", ")}.`);
+function showBrief(window: V2CampaignWindow, historical = false) {
+  const { brief } = window;
+  console.log(`\nTurn ${window.cycle} — ${window.title}\n${window.situation}\n`);
+  console.log(`${brief.heading} · ${brief.judgement}\n${brief.warning.text}`);
+  if (brief.update) console.log(brief.update);
+  if (brief.caseUpdate) console.log(brief.caseUpdate);
+  if (brief.collectionNote) console.log(brief.collectionNote);
+  const reports = kestrelReports(brief);
+  if (window.claim) {
+    for (const item of window.claimSupport ?? []) {
+      const previous = reports.find(({ report }) => report.source === item.source && report.report === item.report);
+      if (previous) previous.roles.push("Public case");
+      else reports.push({ report: item, roles: ["Public case"] });
+    }
+  }
+  for (const { report, roles } of reports) {
+    console.log(`  ${roles.join(" / ")} · ${report.report}\n    ${report.source}. ${report.limitations.join(" ")}`);
+  }
+  console.log(`Gap · ${brief.gap}\n${brief.watch}`);
+  if (window.claim) console.log(`${window.claim} ${window.claimCost ?? ""}`);
+  if (!historical) showPosition(window.position);
+}
+
+function showEnding({ debrief, windows }: KestrelCampaignRun) {
+  const { outcome } = debrief;
+  console.log(`\nOutcome — ${kestrelLabel(outcome.classification)}`);
+  console.log(`Beacon ${outcome.beaconHeld ? "held" : "lost"}. Partner access ${outcome.partnerAccess ? "survived" : "was withdrawn"}.`);
+  if (outcome.severeCosts.length) console.log(`Severe costs · ${outcome.severeCosts.map(kestrelLabel).join(", ")}.`);
+  for (const line of debrief.recap) console.log(`  ${line}`);
+  showPosition(debrief.position);
   console.log("\nWhat HQ believed");
-  debrief.whatHqBelieved.forEach((brief, i) => {
-    console.log(`  Turn ${i + 1}: ${brief.judgement} ${brief.warning.text}`);
-    for (const line of [...brief.basis, ...brief.contrary]) console.log(`    ${line.report}`);
-    if (brief.newCollectionReport) console.log(`    ${brief.newCollectionReport.report}`);
-    if (brief.update) console.log(`    ${brief.update}`);
-  });
+  for (const window of windows) showBrief(window, true);
   console.log("\nWhat actually happened");
-  debrief.whatActuallyHappened.forEach((line, i) => console.log(`  Turn ${i + 1}: ${line}`));
+  debrief.whatActuallyHappened.forEach((line, i) => console.log(`  Turn ${i + 1} · ${line}`));
+}
+
+type Choose = <T>(question: string, options: readonly T[], display: (option: T) => string, defaultIndex?: number) => Promise<T>;
+
+async function editOrders(
+  window: Extract<V2CampaignWindow, { kind: "command" }>, choose: Choose,
+  review: (draft: unknown) => KestrelDraftReview, demo: boolean,
+) {
+  const { issues, collection } = window;
+  const dispositions: V2IssueDisposition[] = issues.map(({ id }) => ({ issueId: id, kind: "delegate" }));
+  let latticeTargetOverride: V2LatticeTarget | null = null;
+  const orderOptions = issues.map((issue) => {
+    const staff = issue.orders.find(({ id }) => id === issue.recommendedOrderId)!;
+    console.log(`\n${kestrelLabel(issue.officer)} · ${issue.title}\n  Staff — ${staff.label}. ${issue.reasons.join(" ")}`);
+    if (issue.dissent) console.log(`  ${issue.dissent}`);
+    const ordered = [staff, ...issue.orders.filter(({ id }) => id !== staff.id)];
+    for (const order of ordered) console.log(`  ${order.label}${order.personal ? " (commander only)" : ""} — ${order.terms.join(" ")}`);
+    return ordered;
+  });
+  if (collection) {
+    console.log("\nLattice · Change the question without spending a personal intervention.");
+    if (collection.previous) console.log(`  Already asked — ${collection.questions[collection.previous].label}`);
+    for (const id of collection.targets) console.log(`  ${collection.questions[id].label} — ${collection.questions[id].purpose}`);
+  }
+  while (true) {
+    const draft = { dispositions, latticeTargetOverride };
+    const result = review(draft);
+    const used = dispositions.filter(({ kind }) => kind === "intervene").length;
+    console.log(`\nReview orders · ${used} of ${window.attention} personal interventions used`);
+    const labels = issues.map((issue, index) => {
+      const selected = dispositions[index]!;
+      const id = selected.kind === "intervene" ? selected.orderId : issue.recommendedOrderId;
+      return `${selected.kind === "intervene" ? "You" : "Staff"} · ${issue.orders.find((order) => id === order.id)!.label}`;
+    });
+    if (collection) labels.push(`${latticeTargetOverride ? "You" : "Staff"} · Lattice — ${collection.questions[latticeTargetOverride ?? collection.defaultTarget].label} (free)`);
+    if (result.valid) result.notices.forEach((line) => console.log(`  Note · ${line}`));
+    else console.log(`  Orders need revision · ${result.message}`);
+    if (demo) {
+      labels.forEach((label) => console.log(`  ${label}`));
+      return draft;
+    }
+    const options = labels.map((_, index) => index);
+    if (result.valid) options.push(-1);
+    const edit = await choose("Select an order to change it or return it to staff.", options,
+      (index) => index === -1 ? "Issue orders" : labels[index]!, result.valid ? options.length - 1 : undefined);
+    if (edit === -1) return draft;
+    if (edit === issues.length && collection) {
+      const target: V2LatticeTarget = await choose("Choose a Lattice question.", collection.targets,
+        (id) => `${collection.questions[id].label} — ${collection.questions[id].purpose}${id === collection.defaultTarget ? " (staff choice)" : ""}`,
+        collection.targets.indexOf(latticeTargetOverride ?? collection.defaultTarget));
+      latticeTargetOverride = target === collection.defaultTarget ? null : target;
+      continue;
+    }
+    const issue = issues[edit]!;
+    const current = dispositions[edit]!;
+    const choices = orderOptions[edit]!;
+    const choice = await choose(issue.title, choices,
+      (order) => `${order.id === issue.recommendedOrderId ? "Staff" : "You"} · ${order.label} — ${order.terms.join(" ")}`,
+      current.kind === "intervene" ? choices.findIndex(({ id }) => current.orderId === id) : 0);
+    if (choice.id === issue.recommendedOrderId) dispositions[edit] = { issueId: issue.id, kind: "delegate" };
+    else if (used >= window.attention && current.kind === "delegate") console.log("Return one of your two orders to staff before changing another.");
+    else dispositions[edit] = { issueId: issue.id, kind: "intervene", orderId: choice.id };
+  }
 }
 
 async function main() {
@@ -56,9 +133,9 @@ async function main() {
   async function choose<T>(question: string, options: readonly T[], display: (option: T) => string, defaultIndex?: number): Promise<T> {
     if (!lines) throw new Error("Interactive input is unavailable.");
     console.log(`\n${question}`);
-    options.forEach((option, index) => console.log(`  ${index + 1}. ${display(option)}${index === defaultIndex ? " (staff default)" : ""}`));
+    options.forEach((option, index) => console.log(`  ${index + 1}. ${display(option)}${index === defaultIndex ? " [Enter]" : ""}`));
     while (true) {
-      process.stdout.write(defaultIndex === undefined ? "Choose a number: " : "Choose a number, or Enter to keep the default: ");
+      process.stdout.write("Choose a number > ");
       const line = await lines.next();
       if (line.done) throw new Error("Input ended before the campaign was complete.");
       const answer = line.value.trim();
@@ -68,45 +145,28 @@ async function main() {
     }
   }
   try {
-    console.log("BRASS LEDGER · KESTREL STRAIT\nYou command the coalition HQ charged with keeping Beacon and retaining partner access.");
+    const { situation, mission, command, direction } = content.story.opening;
+    console.log(`BRASS LEDGER · KESTREL STRAIT\n\n${situation}\n${mission}\n\n${command}`);
     const intent = values.demo ? baseline : {
-      mainPriority: await choose("What matters most?", v2MainPrioritySchema.options, kestrelLabel),
-      redLine: await choose("What must staff protect?", v2RedLineSchema.options, kestrelLabel),
-      toleratedCost: await choose("Which temporary cost can you accept?", v2ToleratedCostSchema.options, kestrelLabel),
-      defaultStyle: await choose("How should HQ normally act?", v2DefaultStyleSchema.options, kestrelLabel),
+      mainPriority: await choose(direction.mainPriority.question, v2MainPrioritySchema.options, (id) => direction.mainPriority.answers[id]),
+      redLine: await choose(direction.redLine.question, v2RedLineSchema.options, (id) => direction.redLine.answers[id]),
+      toleratedCost: await choose(direction.toleratedCost.question, v2ToleratedCostSchema.options, (id) => direction.toleratedCost.answers[id]),
+      defaultStyle: await choose(direction.defaultStyle.question, v2DefaultStyleSchema.options, (id) => direction.defaultStyle.answers[id]),
     };
     const run = await runKestrelCampaign({
       content, seed: values.seed!, intent,
-      async provider(window) {
+      async provider(window, review) {
         showBrief(window);
-        if (window.kind === "confrontation") return {
-          route: values.demo ? window.routes[0] : await choose("Choose the final response.", window.routes, (route) => `${kestrelLabel(route)} — ${window.routeTerms[route]}`),
-        };
-        const dispositions: V2IssueDisposition[] = [];
-        let remaining: number = window.attention;
-        for (const issue of window.issues) {
-          const defaults = issue.orders.find(({ id }) => id === issue.recommendedOrderId)!;
-          console.log(`\n${kestrelLabel(issue.officer)} · ${kestrelLabel(issue.id.replace(/^c\d-/, ""))}: ${defaults.label}\n  ${issue.reasons.join(" ")}`);
-          if (issue.dissent) console.log(`  ${issue.dissent}`);
-          const options = [defaults, ...issue.orders.filter(({ id }) => id !== defaults.id)];
-          const choice = values.demo || remaining === 0 ? defaults : await choose(
-            `Order for this issue (${remaining} personal interventions left)`, options,
-            ({ label, id, terms }) => `${id === defaults.id ? "Delegate" : "Intervene"} · ${label}${terms.length ? ` — ${terms.join(" ")}` : ""}`, 0,
-          );
-          if (choice.id === defaults.id) dispositions.push({ issueId: issue.id, kind: "delegate" });
-          else {
-            dispositions.push({ issueId: issue.id, kind: "intervene", orderId: choice.id });
-            remaining -= 1;
-          }
-        }
-        const target = window.collection && !values.demo
-          ? await choose("Lattice: which question should HQ ask? This costs no intervention.",
-            window.collection.targets, kestrelLabel, 0) : null;
-        return { dispositions, ...(target ? { latticeTargetOverride: target } : {}) };
+        if (window.kind === "command") return editOrders(window, choose, review, !!values.demo);
+        for (const line of window.routeContext) console.log(line);
+        const terms = (route: typeof window.routes[number]) => `${kestrelLabel(route)} — ${window.routeTerms[route]}`;
+        if (values.demo) window.routes.forEach((route) => console.log(terms(route)));
+        return { route: values.demo ? window.routes[0] : await choose("Choose the final response.", window.routes, terms) };
       },
       onConsequence(beat) {
-        console.log(`\nAfter turn ${beat.cycle}`);
-        for (const line of [...beat.orders, ...beat.changes]) console.log(`  ${line}`);
+        console.log(`\nAfter turn ${beat.cycle} — ${beat.headline}`);
+        for (const line of beat.changes) console.log(`  ${line}`);
+        console.log(beat.next);
       },
     });
     showEnding(run);
@@ -115,6 +175,7 @@ async function main() {
     io?.close();
   }
 }
+
 main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

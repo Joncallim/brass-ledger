@@ -8,6 +8,7 @@ import {
   v2AgendaIssueSchema,
   v2CommandSetSchema,
   v2FinalOrderSchema,
+  v2HqPublicCaseBasisSchema,
   v2IntentDeclarationSchema,
   v2IntentReasonRefs,
   v2CurrentRulesetVersion,
@@ -18,6 +19,31 @@ import {
 import { soloScenario } from "@brass-ledger/content";
 
 const digest = "a".repeat(64);
+
+test("public claims require distinct evidence and tentative claims carry the exact blocker", () => {
+  const basis = {
+    state: "credible-source-sensitive", direction: "preparation",
+    supportingInstanceIds: ["r1", "r2"], supportingCorroborationGroupIds: ["g1", "g2"],
+  };
+  const tentative = { ...basis, state: "tentative", blocker: "contrary-current-evidence" };
+  const competing = { ...tentative, direction: null, blocker: "competing-public-cases" };
+  const none = { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] };
+  for (const legal of [basis, tentative, competing, none]) assert.deepEqual(v2HqPublicCaseBasisSchema.parse(legal), legal);
+  for (const invalid of [
+    { ...basis, supportingInstanceIds: ["r1", "r1"] },
+    { ...basis, supportingCorroborationGroupIds: ["g1", "g1"] },
+    { ...basis, blocker: "no-diagnostic-basis" },
+    { ...tentative, supportingInstanceIds: ["r1"] },
+    { ...tentative, supportingCorroborationGroupIds: ["g1", "g1"] },
+    { ...tentative, blocker: undefined },
+    { ...tentative, blocker: "no-independent-corroboration" },
+    { ...tentative, direction: null },
+    { ...competing, direction: "coercion" },
+    { ...competing, supportingInstanceIds: ["r1"], supportingCorroborationGroupIds: ["g1"] },
+    { ...none, blocker: "no-diagnostic-basis" },
+  ]) assert.equal(v2HqPublicCaseBasisSchema.safeParse(invalid).success, false);
+});
+
 const v2Session = {
   id: "v2-save-1",
   campaignId: "v2-campaign-1",
@@ -35,13 +61,14 @@ test("V2 identity/session/export roots round-trip with an explicit required empt
   assert.deepEqual(v2SessionSchema.parse(v2Session), v2Session);
   assert.deepEqual(v2SessionExportSchema.parse({ exportedAt: "2026-09-02T00:00:00.000Z", session: v2Session }).session, v2Session);
   assert.equal(isV2SessionPayload(v2Session), true);
+  assert.throws(() => v2SessionSchema.parse({ ...v2Session, identity: { ...v2Session.identity, rulesetVersion: "0.7.0-prototype" } }), /0.8.0-prototype/);
   assert.equal(isV2ExportPayload({ exportedAt: "2026-09-02T00:00:00.000Z", session: v2Session }), true);
 });
 
 test("V2 roots reject missing ledgers, unknown mechanics, malformed digests, and untagged lookalikes", () => {
   assert.throws(() => v2SessionSchema.parse(({ ...v2Session, actionLedger: undefined })), /actionLedger/i);
   assert.throws(() => v2SessionSchema.parse(({ ...v2Session, state: { ...v2Session.state, hiddenPosture: "testing" } })), /unrecognized key/i);
-  assert.throws(() => v2SessionSchema.parse(({ ...v2Session, identity: { ...v2Session.identity, rulesetVersion: "0.2.0-prototype" }, initialState: { cycle: 1, seed: "legacy-v2" }, state: { cycle: 1, seed: "legacy-v2" } })), /0.7.0-prototype/i);
+  assert.throws(() => v2SessionSchema.parse(({ ...v2Session, identity: { ...v2Session.identity, rulesetVersion: "0.2.0-prototype" }, initialState: { cycle: 1, seed: "legacy-v2" }, state: { cycle: 1, seed: "legacy-v2" } })), /0.8.0-prototype/i);
   assert.throws(() => v2SessionSchema.parse(({ ...v2Session, identity: { ...v2Session.identity, contentDigest: "not-a-digest" } })), /SHA-256/i);
   assert.equal(isV2SessionPayload({ ...v2Session, identity: { ...v2Session.identity, ruleset: "v1" } }), false);
 });

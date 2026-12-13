@@ -48,23 +48,49 @@ function terminalFacts(state: V2CampaignRecords, crisis: V2CrisisFamily, intel: 
   if (joint) routes.push("joint-visible-denial");
   if (emergency) routes.push("emergency-mobilisation");
   if (expose) routes.push("hold-and-expose");
-  return { routes, seizure, threshold, quietClean, credible, alliance, emergencyHolds, sourceUse: source?.success ? source.data : null };
+  return {
+    routes, seizure, threshold, prepared, controlled, quietClean, quietLate, credible, access, alliance,
+    emergencyHolds, sourceUse: source?.success ? source.data : null,
+  };
 }
 
 export function getV2TerminalRoutes(state: V2CampaignRecords, crisis: V2CrisisFamily, intel: V2TerminalIntel): readonly V2TerminalRoute[] {
   return terminalFacts(state, crisis, intel).routes;
 }
 
+/** Explain the known position without listing pruned courses or forecasting a verdict. */
+export function getV2TerminalContext(state: V2CampaignRecords, crisis: V2CrisisFamily, intel: V2TerminalIntel) {
+  const facts = terminalFacts(state, crisis, intel);
+  return {
+    position: facts.seizure
+      ? facts.quietClean ? "clean" : facts.quietLate ? "late" : !facts.controlled ? "exposed" : "unprepared"
+      : facts.threshold ? facts.credible ? "prepared" : "exposed" : "receding",
+    coordination: !facts.access ? "withdrawn" : !facts.alliance ? "unavailable" : state.reserveCondition === "brittle" ? "brittle"
+      : state.partnerAuthority === "concession" ? "concession" : "joint",
+    source: state.attributionSourceUse.state === "used" ? "used" : !facts.sourceUse ? "unsupported"
+      : facts.routes.includes("hold-and-expose") ? "available"
+      : !facts.access || (facts.seizure && !(facts.prepared && facts.controlled)) ? "inadequate" : "unneeded",
+  } as const;
+}
+
 export function getV2TerminalOffers(state: V2CampaignRecords, crisis: V2CrisisFamily, intel: V2TerminalIntel) {
   const facts = terminalFacts(state, crisis, intel);
+  const existingCosts = severeHistory(state);
   return facts.routes.map((route) => {
+    const { campaign, severeCosts } = terminalEffects(state, facts, route);
+    const terms = {
+      addedCosts: [...severeCosts, ...severeHistory(campaign).filter((cost) => !existingCosts.includes(cost))],
+      partnerEffect: campaign.partnerConsent === state.partnerConsent ? "unchanged"
+        : campaign.partnerConsent === improvePartner(state.partnerConsent) ? "improve" : "worsen",
+      reserveEffect: campaign.reserveCondition === state.reserveCondition ? "unchanged" : "worsen",
+    } as const;
     switch (route) {
       case "quiet-denial":
-        return { route, term: facts.seizure && !facts.quietClean ? "late-reaction"
+        return { ...terms, route, term: facts.seizure && !facts.quietClean ? "late-reaction"
           : facts.threshold && !facts.credible ? "exposed-threshold" : "prepared-position" } as const;
-      case "joint-visible-denial": return { route, term: "joint-reserve" } as const;
-      case "hold-and-expose": return { route, term: "expose-source" } as const;
-      case "emergency-mobilisation": return { route, term: facts.emergencyHolds ? "emergency-hold" : "best-effort" } as const;
+      case "joint-visible-denial": return { ...terms, route, term: "joint-reserve" } as const;
+      case "hold-and-expose": return { ...terms, route, term: "expose-source" } as const;
+      case "emergency-mobilisation": return { ...terms, route, term: facts.emergencyHolds ? "emergency-hold" : "best-effort" } as const;
     }
   });
 }
@@ -73,11 +99,19 @@ const worsenReserve = (reserve: V2CampaignRecords["reserveCondition"]) => reserv
 const improvePartner = (p: V2CampaignRecords["partnerConsent"]) => p === "conditional" ? "uneasy" : p === "uneasy" ? "cooperative" : p;
 const worsenPartner = (p: V2CampaignRecords["partnerConsent"]) => p === "cooperative" ? "uneasy" : p === "uneasy" ? "conditional" : "withdrawn";
 
-export function resolveV2TerminalRoute(
-  before: V2CampaignRecords, crisis: V2CrisisFamily, intel: V2TerminalIntel, route: V2TerminalRoute,
-): { campaign: V2CampaignRecords; terminal: V2TerminalResult } {
-  const facts = terminalFacts(before, crisis, intel);
-  if (!facts.routes.includes(route)) throw new Error("That final response is unavailable in the current position.");
+function severeHistory(campaign: V2CampaignRecords) {
+  const severeCosts: V2TerminalResult["severeCosts"] = [];
+  if (campaign.reserveCondition === "brittle") severeCosts.push("reserve-brittle");
+  if (campaign.consultationPromise === "breached") severeCosts.push("promise-breached");
+  if (campaign.politicalConcession === "active") severeCosts.push("concession-active");
+  if (campaign.liaisonObligation === "breached") severeCosts.push("liaison-breached");
+  if (campaign.attributionSourceUse.state === "used") severeCosts.push("attribution-source-exposed");
+  return severeCosts;
+}
+
+// Both the read-only terms and the committed response use the same effects.
+// Only a committed response combines them with severe history and classifies.
+function terminalEffects(before: V2CampaignRecords, facts: ReturnType<typeof terminalFacts>, route: V2TerminalRoute) {
   const campaign = { ...before };
   const severeCosts: V2TerminalResult["severeCosts"] = [];
   let beaconHeld = true;
@@ -107,11 +141,16 @@ export function resolveV2TerminalRoute(
       campaign.partnerConsent = improvePartner(before.partnerConsent);
       break;
   }
-  if (campaign.reserveCondition === "brittle") severeCosts.push("reserve-brittle");
-  if (campaign.consultationPromise === "breached") severeCosts.push("promise-breached");
-  if (campaign.politicalConcession === "active") severeCosts.push("concession-active");
-  if (campaign.liaisonObligation === "breached") severeCosts.push("liaison-breached");
-  if (campaign.attributionSourceUse.state === "used") severeCosts.push("attribution-source-exposed");
+  return { campaign, severeCosts, beaconHeld };
+}
+
+export function resolveV2TerminalRoute(
+  before: V2CampaignRecords, crisis: V2CrisisFamily, intel: V2TerminalIntel, route: V2TerminalRoute,
+): { campaign: V2CampaignRecords; terminal: V2TerminalResult } {
+  const facts = terminalFacts(before, crisis, intel);
+  if (!facts.routes.includes(route)) throw new Error("That final response is unavailable in the current position.");
+  const { campaign, severeCosts, beaconHeld } = terminalEffects(before, facts, route);
+  severeCosts.push(...severeHistory(campaign));
   const partnerAccess = campaign.partnerConsent !== "withdrawn";
   const classification = !beaconHeld ? "operational-defeat" : !partnerAccess ? "political-defeat"
     : severeCosts.length > 0 ? "costly-success" : "strategic-success";

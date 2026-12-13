@@ -4,12 +4,13 @@ import {
   type V2Identity, type V2KestrelReassurancePolicy,
 } from "@brass-ledger/shared";
 import { kestrelBriefCopy } from "./v2-kestrel-brief-copy";
+import { kestrelStory } from "./v2-kestrel-story";
 import { kestrelAgendaContent } from "./v2-kestrel-agenda";
 import { kestrelCollectionModel, kestrelCollectionModelDigest } from "./v2-kestrel-collection";
 import { KESTREL_HQ_BELIEF_SCENARIO_ID, kestrelHqBeliefModelDigest, kestrelHqBeliefModelV1 } from "./v2-kestrel-hq-belief";
 
 const resolvedBundles = new WeakSet<object>();
-const contentVersion = "kestrel-prototype-1";
+const contentVersion = "kestrel-prototype-2";
 
 function digest(value: unknown): string {
   return createHash("sha256").update(canonicalV2Json(value)).digest("hex");
@@ -63,7 +64,7 @@ export function resolveKestrelContent(reassurance: V2KestrelReassurancePolicy = 
     ...header,
     contentDigest: digest({
       tag: "kestrel-content-v1", ...header, beliefDigest, collectionDigest,
-      agenda: kestrelAgendaContent, briefCopy: kestrelBriefCopy, reassurance,
+      agenda: kestrelAgendaContent, briefCopy: kestrelBriefCopy, story: kestrelStory, reassurance,
     }),
   };
   if (expectedIdentity !== undefined && canonicalV2Json(v2IdentitySchema.parse(expectedIdentity)) !== canonicalV2Json(identity)) {
@@ -71,6 +72,7 @@ export function resolveKestrelContent(reassurance: V2KestrelReassurancePolicy = 
   }
   const bundle = Object.freeze({
     identity: freezeData(identity),
+    story: freezeData(kestrelStory),
     collectionDigest,
     recommendation: Object.freeze({
       agenda: freezeData(structuredClone(kestrelAgendaContent)),

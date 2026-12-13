@@ -229,7 +229,7 @@ Across all 4,112 schedules:
 - warning refreshed by a newer landing observation: **552**;
 - warning lost through staleness: **552**;
 - warning lost through supersession/mixed causes: **0**;
-- 24/156 semantic histories and 11/50 headline trajectories contain warning loss.
+- 24/156 semantic histories, 10/50 headline trajectories and 11/53 basis-pattern trajectories contain warning loss.
 
 The former “zero warning-loss” invariant was wrong. At C5/C6, safe presentation must explicitly state either that current direct warning exists or that it does not; absence of a UI box is not sufficient.
 

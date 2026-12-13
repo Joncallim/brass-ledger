@@ -52,7 +52,7 @@ export type V2HqEvidenceOrigin =
   | {
       kind: "reroute" | "focused";
       triggerEntry: V2CanonicalLedgerEntryRef;
-      observationEntry: V2CanonicalLedgerEntryRef;
+      observationEntries: [V2CanonicalLedgerEntryRef];
       producerSlotId: string;
     }
   | {
@@ -332,124 +332,54 @@ export function reduceWarning(
 // Public-case reducer — per 23 §10 / 23A §17
 // ═════════════════════════════════════════════════════════════════════
 
-/**
- * Public attribution is stricter than internal estimation.
- *
- * Credible direction D requires:
- * 1. A current source-sensitive diagnostic occurrence supporting D
- * 2. No current opposite directional occurrence (assessment or public-case)
- * 3. One additional same-direction source-sensitive occurrence from a different corroborationGroupId
- *
- * One diagnostic source = tentative. Two indicators = tentative.
- * Directionless credible is invalid.
- */
+function newestFirst(a: V2HqEvidence, b: V2HqEvidence) {
+  if (a.observedCycle !== b.observedCycle) return b.observedCycle - a.observedCycle;
+  if (a.definitionId !== b.definitionId) return a.definitionId < b.definitionId ? -1 : 1;
+  return a.instanceId === b.instanceId ? 0 : a.instanceId < b.instanceId ? -1 : 1;
+}
+
+type Candidate = V2HqEvidence & { implication: "preparation" | "coercion"; corroborationGroupId: string };
+
+/** 23D. A public claim needs independent support and no current contrary report. */
 export function reducePublicCase(
   publicCaseCurrent: readonly V2HqEvidence[],
   assessmentCurrent: readonly V2HqEvidence[],
 ): V2HqPublicCaseBasis {
-  const sourceSensitive = publicCaseCurrent.filter(
-    (occ) => occ.publicCaseRole === "source-sensitive",
-  );
+  const candidates = publicCaseCurrent.filter((item): item is Candidate =>
+    item.publicCaseRole === "source-sensitive" && item.implication !== "ambiguous" && item.corroborationGroupId !== null,
+  ).sort((a, b) => a.diagnosticity === b.diagnosticity ? newestFirst(a, b) : a.diagnosticity === "diagnostic" ? -1 : 1);
+  const primary = candidates[0];
+  if (!primary) return { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] };
 
-  if (sourceSensitive.length === 0) {
-    return { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] };
-  }
-
-  // Find diagnostic (diagnosticity = "diagnostic") source-sensitive by direction
-  const prepDiagnostic = sourceSensitive.filter(
-    (occ) => occ.diagnosticity === "diagnostic" && occ.implication === "preparation",
-  );
-  const coercionDiagnostic = sourceSensitive.filter(
-    (occ) => occ.diagnosticity === "diagnostic" && occ.implication === "coercion",
-  );
-
-  // Check for material opposite-direction blockers in assessment-current
-  const hasMaterialPrepBlocker = assessmentCurrent.some(
-    (occ) => occ.implication === "preparation" && occ.diagnosticity === "diagnostic",
-  );
-  const hasMaterialCoercionBlocker = assessmentCurrent.some(
-    (occ) => occ.implication === "coercion" && occ.diagnosticity === "diagnostic",
-  );
-
-  // Helper: sort occurrences by ranking (newest, then diagnostic before indicator, then stable IDs)
-  const rank = (occ: V2HqEvidence): string => {
-    const diag = occ.diagnosticity === "diagnostic" ? "0" : "1";
-    const cycle = String(occ.observedCycle).padStart(2, "0");
-    return `${diag}-${cycle}-${occ.definitionId}-${occ.instanceId}`;
-  };
-
-  // Try preparation direction
-  if (prepDiagnostic.length > 0 && !hasMaterialCoercionBlocker) {
-    // Primary is the best diagnostic. Corroborator can be any source-sensitive
-    // occurrence from a different corroboration group (indicator is acceptable).
-    // But two indicators alone are tentative (handled below).
-    const sameDirection = sourceSensitive.filter(
-      (occ) => occ.implication === "preparation",
-    );
-    const groups = new Set<string>();
-    for (const occ of sameDirection) {
-      if (occ.corroborationGroupId) groups.add(occ.corroborationGroupId);
-    }
-    if (groups.size >= 2) {
-      // Primary: best diagnostic
-      const primary = [...prepDiagnostic].sort((a, b) => rank(a).localeCompare(rank(b)))[0]!;
-      // Corroborator: best remaining occurrence from a different group
-      const remaining = sameDirection.filter(
-        (occ) => occ.instanceId !== primary.instanceId && occ.corroborationGroupId !== primary.corroborationGroupId,
-      );
-      if (remaining.length > 0) {
-        const corrob = [...remaining].sort((a, b) => rank(a).localeCompare(rank(b)))[0]!;
-        return {
-          state: "credible-source-sensitive",
-          direction: "preparation",
-          supportingInstanceIds: [primary.instanceId, corrob.instanceId],
-          supportingCorroborationGroupIds: [primary.corroborationGroupId!, corrob.corroborationGroupId!],
-        };
-      }
-    }
-  }
-
-  // Try coercion direction
-  if (coercionDiagnostic.length > 0 && !hasMaterialPrepBlocker) {
-    const sameDirection = sourceSensitive.filter(
-      (occ) => occ.implication === "coercion",
-    );
-    const groups = new Set<string>();
-    for (const occ of sameDirection) {
-      if (occ.corroborationGroupId) groups.add(occ.corroborationGroupId);
-    }
-    if (groups.size >= 2) {
-      const primary = [...coercionDiagnostic].sort((a, b) => rank(a).localeCompare(rank(b)))[0]!;
-      const remaining = sameDirection.filter(
-        (occ) => occ.instanceId !== primary.instanceId && occ.corroborationGroupId !== primary.corroborationGroupId,
-      );
-      if (remaining.length > 0) {
-        const corrob = [...remaining].sort((a, b) => rank(a).localeCompare(rank(b)))[0]!;
-        return {
-          state: "credible-source-sensitive",
-          direction: "coercion",
-          supportingInstanceIds: [primary.instanceId, corrob.instanceId],
-          supportingCorroborationGroupIds: [primary.corroborationGroupId!, corrob.corroborationGroupId!],
-        };
-      }
-    }
-  }
-
-  // Tentative: any source-sensitive directional evidence
-  const directional = sourceSensitive.filter((occ) => occ.implication !== "ambiguous");
-  if (directional.length > 0) {
-    const sorted = [...directional].sort((a, b) => rank(a).localeCompare(rank(b)));
-    const primary = sorted[0]!;
-    const dir = primary.implication === "preparation" ? "preparation" : "coercion";
+  const preparation = candidates.find((item) => item.implication === "preparation");
+  const coercion = candidates.find((item) => item.implication === "coercion");
+  if (preparation && coercion) {
     return {
-      state: "tentative",
-      direction: dir,
-      supportingInstanceIds: [primary.instanceId],
-      supportingCorroborationGroupIds: primary.corroborationGroupId ? [primary.corroborationGroupId] : [],
+      state: "tentative", direction: null, blocker: "competing-public-cases",
+      supportingInstanceIds: [preparation.instanceId, coercion.instanceId],
+      supportingCorroborationGroupIds: [preparation.corroborationGroupId, coercion.corroborationGroupId],
     };
   }
 
-  return { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] };
+  const corroborator = candidates.find((item) =>
+    item.corroborationGroupId !== primary.corroborationGroupId && item.instanceId !== primary.instanceId);
+  const contrary = (item: V2HqEvidence) => item.implication !== "ambiguous" && item.implication !== primary.implication;
+  const opposed = assessmentCurrent.some(contrary) || publicCaseCurrent.some(contrary);
+  if (!opposed && primary.diagnosticity === "diagnostic" && corroborator) {
+    return {
+      state: "credible-source-sensitive", direction: primary.implication,
+      supportingInstanceIds: [primary.instanceId, corroborator.instanceId],
+      supportingCorroborationGroupIds: [primary.corroborationGroupId, corroborator.corroborationGroupId],
+    };
+  }
+  const support = corroborator ? [primary, corroborator] : [primary];
+  return {
+    state: "tentative", direction: primary.implication,
+    blocker: opposed ? "contrary-current-evidence" : primary.diagnosticity !== "diagnostic"
+      ? "no-diagnostic-basis" : "no-independent-corroboration",
+    supportingInstanceIds: support.map((item) => item.instanceId),
+    supportingCorroborationGroupIds: support.map((item) => item.corroborationGroupId),
+  };
 }
 
 // ═════════════════════════════════════════════════════════════════════
@@ -509,16 +439,22 @@ function computeAssessmentChange(
   return "unchanged";
 }
 
-/**
- * Compute assessment basis change per 23D §10.
- */
+function sameIds(before: readonly string[], after: readonly string[]) {
+  return before.length === after.length && before.every((id, index) => id === after[index]);
+}
+
+// Re-select the prior brief against its historical role-current IDs. Neither
+// supersession nor staleness in this window should rewrite that selection.
 function computeAssessmentBasisChange(
-  prev: V2HqAssessment | null,
-  current: V2HqAssessment,
+  prev: V2PreviousSnapshotState | null,
+  current: { assessment: V2HqAssessment; currentInstanceIds: ReadonlySet<string> },
+  occurrences: readonly V2HqEvidence[],
 ): V2AssessmentBasisChange {
   if (prev === null) return "initial";
-  if (prev.basisPattern === current.basisPattern) return "unchanged";
-  return "changed";
+  if (prev.assessment.basisPattern !== current.assessment.basisPattern) return "changed";
+  const ids = (cut: typeof current) => getAssessmentInstanceIds(cut.assessment,
+    occurrences.filter(({ instanceId }) => cut.currentInstanceIds.has(instanceId)));
+  return sameIds(ids(prev), ids(current)) ? "unchanged" : "changed";
 }
 
 /**
@@ -607,10 +543,8 @@ function computePublicCaseSupportChange(
 ): V2PublicCaseSupportChange {
   if (prev === null) return "initial";
 
-  const prevIds = prev.supportingInstanceIds.join(",");
-  const curIds = current.supportingInstanceIds.join(",");
-
-  if (prevIds === curIds) return "unchanged";
+  if (sameIds(prev.supportingInstanceIds, current.supportingInstanceIds)
+    && sameIds(prev.supportingCorroborationGroupIds, current.supportingCorroborationGroupIds)) return "unchanged";
   if (prev.supportingInstanceIds.length > 0 && current.supportingInstanceIds.length === 0) return "cleared";
   return "changed";
 }
@@ -642,6 +576,7 @@ function computeUpdateCause(
 export function computeDelta(
   prev: V2PreviousSnapshotState | null,
   current: {
+    occurrences: readonly V2HqEvidence[];
     assessment: V2HqAssessment;
     warning: V2HqWarning;
     publicCaseBasis: V2HqPublicCaseBasis;
@@ -656,7 +591,7 @@ export function computeDelta(
   },
 ): V2HqBeliefDelta {
   const assessmentChange = computeAssessmentChange(prev?.assessment ?? null, current.assessment);
-  const assessmentBasisChange = computeAssessmentBasisChange(prev?.assessment ?? null, current.assessment);
+  const assessmentBasisChange = computeAssessmentBasisChange(prev, current, current.occurrences);
   const warningChange = computeWarningChange(
     prev?.warning ?? null,
     current.warning,
@@ -667,9 +602,13 @@ export function computeDelta(
   const publicCaseStateChange = computePublicCaseStateChange(prev?.publicCaseBasis ?? null, current.publicCaseBasis);
   const publicCaseDirectionChange = computePublicCaseDirectionChange(prev?.publicCaseBasis ?? null, current.publicCaseBasis);
   const publicCaseSupportChange = computePublicCaseSupportChange(prev?.publicCaseBasis ?? null, current.publicCaseBasis);
+  const blockerChanged = prev?.publicCaseBasis.state === "tentative" && current.publicCaseBasis.state === "tentative"
+    && prev.publicCaseBasis.blocker !== current.publicCaseBasis.blocker;
 
   const staleForAnyRole = new Set<string>([...current.staleForAssessmentIds, ...current.staleForWarningIds, ...current.staleForPublicCaseIds]);
-  const hasProductChange = assessmentChange !== "unchanged" || warningChange !== "unchanged" || publicCaseStateChange !== "unchanged";
+  const hasProductChange = assessmentChange !== "unchanged" || assessmentBasisChange !== "unchanged"
+    || warningChange !== "unchanged" || publicCaseStateChange !== "unchanged"
+    || publicCaseDirectionChange !== "unchanged" || publicCaseSupportChange !== "unchanged" || blockerChanged;
   const updateCause = computeUpdateCause(current.independentAddedInstanceIds, staleForAnyRole, current.newlySupersededInstanceIds, hasProductChange);
 
   return {
@@ -692,38 +631,47 @@ export function computeDelta(
 // Briefing selection — per 23 §16 / 23D §2-8
 // ═════════════════════════════════════════════════════════════════════
 
-/** Select the primary basis evidence from current occurrences within a direction. */
-function selectPrimaryBasis(
-  current: readonly V2HqEvidence[],
-  direction: "preparation" | "coercion",
-): V2HqEvidence | null {
-  const directional = current.filter((occ) => occ.implication === direction);
-  if (directional.length === 0) return null;
-
-  // Rank: 1. diagnostic before indicator, 2. warning-bearing before non-warning (within same class),
-  // 3. newer observed cycle, 4. definition ID, 5. instance ID
-  const ranked = [...directional].sort((a, b) => {
-    const aDiag = a.diagnosticity === "diagnostic" ? 0 : 1;
-    const bDiag = b.diagnosticity === "diagnostic" ? 0 : 1;
-    if (aDiag !== bDiag) return aDiag - bDiag;
-    // Within same class, warning-bearing before non-warning
-    const aWarn = a.warningRole === "usable" ? 0 : 1;
-    const bWarn = b.warningRole === "usable" ? 0 : 1;
-    if (aWarn !== bWarn) return aWarn - bWarn;
-    if (a.observedCycle !== b.observedCycle) return b.observedCycle - a.observedCycle;
-    if (a.definitionId !== b.definitionId) return a.definitionId.localeCompare(b.definitionId);
-    return a.instanceId.localeCompare(b.instanceId);
-  });
-
-  return ranked[0]!;
+/** The analytical brief prefers warning-bearing evidence within a class. Public support does not. */
+function byAnalyticRank(a: V2HqEvidence, b: V2HqEvidence) {
+  if (a.diagnosticity !== b.diagnosticity) return a.diagnosticity === "diagnostic" ? -1 : 1;
+  if (a.warningRole !== b.warningRole) return a.warningRole === "usable" ? -1 : 1;
+  return newestFirst(a, b);
 }
 
-/** Select the highest-ranked opposite-direction occurrence for contrary evidence. */
-function selectContraryBasis(
-  current: readonly V2HqEvidence[],
-  oppositeDirection: "preparation" | "coercion",
-): V2HqEvidence | null {
-  return selectPrimaryBasis(current, oppositeDirection);
+function selectPrimaryBasis(current: readonly V2HqEvidence[], direction: "preparation" | "coercion") {
+  return current.filter((item) => item.implication === direction).sort(byAnalyticRank)[0];
+}
+
+// Use one deterministic selection for the safe brief and exact internal delta.
+function selectAssessmentReports(assessment: V2HqAssessment, current: readonly V2HqEvidence[]) {
+  const basis: V2HqEvidence[] = [];
+  const contrary: V2HqEvidence[] = [];
+  if (assessment.direction === "unclear") {
+    if (assessment.picture === "conflicted") {
+      for (const direction of ["preparation", "coercion"] as const) {
+        const report = selectPrimaryBasis(current, direction);
+        if (report) basis.push(report);
+      }
+    } else {
+      const latest = current.filter((item) => item.implication === "ambiguous").sort(newestFirst)[0];
+      if (latest) basis.push(latest);
+    }
+  } else {
+    const direction = assessment.direction;
+    const primary = selectPrimaryBasis(current, direction);
+    if (primary) {
+      basis.push(primary);
+      const remaining = current.filter((item) => item.implication === direction && item.instanceId !== primary.instanceId);
+      const second = remaining.sort((a, b) =>
+        Number(a.questionId === primary.questionId) - Number(b.questionId === primary.questionId)
+        || Number(a.corroborationGroupId === primary.corroborationGroupId) - Number(b.corroborationGroupId === primary.corroborationGroupId)
+        || byAnalyticRank(a, b))[0];
+      if (second) basis.push(second);
+    }
+    const opposing = selectPrimaryBasis(current, direction === "preparation" ? "coercion" : "preparation");
+    if (opposing) contrary.push(opposing);
+  }
+  return { basis, contrary };
 }
 
 /** Convert evidence to safe summary. */
@@ -780,45 +728,9 @@ export function buildBrief(
   const gwKey = `${bp}_${warnState}`;
   const gw = gapWatchMap[gwKey] ?? { gap: "intel.gap.no-direction", watch: "intel.watch.no-direction" };
 
-  // Directional brief selection (23D §5)
-  const isConflicted = assessment.direction === "unclear" && assessment.picture === "conflicted";
-  const isUnclearWeak = assessment.direction === "unclear" && assessment.picture === "weak";
-
-  let basisEvidence: V2EvidenceSummary[] = [];
-  let contraryEvidence: V2EvidenceSummary[] = [];
-
-  if (isConflicted) {
-    // Select one preparation and one coercion representative (23D §6)
-    const prepRep = selectPrimaryBasis(assessmentCurrent, "preparation");
-    const coercionRep = selectPrimaryBasis(assessmentCurrent, "coercion");
-    if (prepRep) basisEvidence.push(toSummary(prepRep));
-    if (coercionRep) basisEvidence.push(toSummary(coercionRep));
-  } else if (!isUnclearWeak) {
-    // Directional assessment
-    const dir = assessment.direction as "preparation" | "coercion";
-    const primary = selectPrimaryBasis(assessmentCurrent, dir);
-    if (primary) basisEvidence.push(toSummary(primary));
-
-    // Second basis slot: prefer another question/group
-    const remaining = assessmentCurrent
-      .filter((occ) => occ.implication === dir && occ.instanceId !== primary?.instanceId);
-    if (remaining.length > 0 && basisEvidence.length < 2) {
-      // Prefer different question, then different corroboration group
-      const sortedRemaining = [...remaining].sort((a, b) => {
-        if (a.questionId !== b.questionId && b.questionId === primary?.questionId) return -1;
-        if (b.questionId !== a.questionId && a.questionId === primary?.questionId) return 1;
-        return a.instanceId.localeCompare(b.instanceId);
-      });
-      basisEvidence.push(toSummary(sortedRemaining[0]!));
-    }
-
-    // Mandatory contrary evidence (23D §5 rule 3)
-    const oppositeDir = dir === "preparation" ? "coercion" : "preparation";
-    const contrary = selectContraryBasis(assessmentCurrent, oppositeDir);
-    if (contrary) {
-      contraryEvidence.push(toSummary(contrary));
-    }
-  }
+  const { basis, contrary } = selectAssessmentReports(assessment, assessmentCurrent);
+  const basisEvidence = basis.map(toSummary);
+  const contraryEvidence = contrary.map(toSummary);
 
   // Warning block (23D §8)
   const warningStatementRef = warnState === "usable"
@@ -914,6 +826,7 @@ export function reduceHqBelief(
     [...newlySupersededInstanceIds].map((id) => supersession.supersededBy.get(id)),
   );
   const delta = computeDelta(prevState, {
+    occurrences,
     assessment,
     warning,
     publicCaseBasis,
@@ -968,10 +881,6 @@ export function getAssessmentInstanceIds(
   assessment: V2HqAssessment,
   assessmentCurrent: readonly V2HqEvidence[],
 ): string[] {
-  if (assessment.direction === "unclear") return [];
-  const dir = assessment.direction;
-  return assessmentCurrent
-    .filter((occ) => occ.implication === dir)
-    .sort((a, b) => a.instanceId.localeCompare(b.instanceId))
-    .map((occ) => occ.instanceId);
+  const { basis, contrary } = selectAssessmentReports(assessment, assessmentCurrent);
+  return [...basis, ...contrary].map(({ instanceId }) => instanceId);
 }

@@ -88,7 +88,7 @@ import { createHash } from "node:crypto";
 export * from "./v2.js";
 export * from "./v2-consequences.js";
 // #100 — Public base intelligence API only
-export { deriveV2BaseHqBeliefAtCycle, deriveV2CurrentHqBelief, deriveV2HqBeliefHistory } from "./v2-hq-belief";
+export { deriveV2BaseHqBeliefAtCycle, deriveV2CurrentHqBelief, deriveV2HqBeliefHistory, deriveV2CampaignIntelligence } from "./v2-hq-belief";
 // V2VerifiedProjectionContext is not constructible from outside the package.
 // Use validateV2ReplayAndCreateContext from ./v2.js to obtain one.
 export { getV2AgendaPublicState } from "./v2-hq-verified-context";

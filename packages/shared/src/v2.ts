@@ -11,9 +11,10 @@ export const v2RulesetTag = "v2" as const;
  * #97 changes the persisted bootstrap state. Earlier V2 skeleton saves are
  * intentionally not parsed as this format: no migration has been authored.
  * #102 persists selected collection targets in command-ledger state.
+ * 0.8.0 binds source use to verified observation entries and the current corroboration rules.
  * Earlier prototype payloads are rejected, never migrated.
  */
-export const v2CurrentRulesetVersion = "0.7.0-prototype" as const;
+export const v2CurrentRulesetVersion = "0.8.0-prototype" as const;
 export const sha256DigestSchema = z.string().regex(/^[a-f0-9]{64}$/, "must be a lowercase SHA-256 digest");
 
 export const v2IdentitySchema = z.object({
@@ -513,9 +514,25 @@ export type V2HqWarning = z.infer<typeof v2HqWarningSchema>;
 
 /** Public-case basis per 23 §4 and 23A §17. */
 export const v2HqPublicCaseBasisSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("none"), direction: z.null(), supportingInstanceIds: z.tuple([]), supportingCorroborationGroupIds: z.tuple([]) }),
-  z.object({ state: z.literal("tentative"), direction: z.enum(["preparation", "coercion"]).nullable(), supportingInstanceIds: z.array(z.string()), supportingCorroborationGroupIds: z.array(z.string()) }),
-  z.object({ state: z.literal("credible-source-sensitive"), direction: z.enum(["preparation", "coercion"]), supportingInstanceIds: z.tuple([z.string(), z.string()]), supportingCorroborationGroupIds: z.tuple([z.string(), z.string()]) }),
+  z.object({ state: z.literal("none"), direction: z.null(), supportingInstanceIds: z.tuple([]), supportingCorroborationGroupIds: z.tuple([]) }).strict(),
+  z.object({
+    state: z.literal("tentative"), direction: z.enum(["preparation", "coercion"]).nullable(),
+    blocker: z.enum(["competing-public-cases", "contrary-current-evidence", "no-diagnostic-basis", "no-independent-corroboration"]),
+    supportingInstanceIds: z.array(z.string().min(1)).min(1).max(2),
+    supportingCorroborationGroupIds: z.array(z.string().min(1)).min(1).max(2),
+  }).strict().refine((value) => value.supportingInstanceIds.length === value.supportingCorroborationGroupIds.length
+    && new Set(value.supportingInstanceIds).size === value.supportingInstanceIds.length
+    && (value.direction === null) === (value.blocker === "competing-public-cases")
+    && (value.direction !== null || value.supportingInstanceIds.length === 2)
+    && (value.direction === null || new Set(value.supportingCorroborationGroupIds).size === value.supportingInstanceIds.length)
+    && (value.blocker !== "no-independent-corroboration" || value.supportingInstanceIds.length === 1),
+    "Tentative evidence must match its blocker and each candidate must have a corresponding group."),
+  z.object({
+    state: z.literal("credible-source-sensitive"), direction: z.enum(["preparation", "coercion"]),
+    supportingInstanceIds: z.tuple([z.string().min(1), z.string().min(1)]),
+    supportingCorroborationGroupIds: z.tuple([z.string().min(1), z.string().min(1)]),
+  }).strict().refine((value) => new Set(value.supportingInstanceIds).size === 2
+    && new Set(value.supportingCorroborationGroupIds).size === 2, "A public claim needs two independent reports."),
 ]);
 export type V2HqPublicCaseBasis = z.infer<typeof v2HqPublicCaseBasisSchema>;
 
@@ -815,41 +832,106 @@ export type V2StaffAdvice = Readonly<{
   dissent?: Readonly<{ officer: "intelligence"; reason: "conflicted-assessment"; preferredOrderId: "hold-reserve" }>;
 }>;
 
-const v2CampaignEvidenceTextSchema = z.object({
+export const v2CampaignEvidenceTextSchema = z.object({
   report: z.string(), source: z.string(), limitations: z.array(z.string()).min(1).max(2),
 }).strict();
-const v2CampaignBriefTextSchema = z.object({
+export const v2CampaignBriefTextSchema = z.object({
   heading: z.string(), judgement: z.string(), basis: z.array(v2CampaignEvidenceTextSchema).max(2),
   contrary: z.array(v2CampaignEvidenceTextSchema).max(1), gap: z.string(), watch: z.string(),
   warning: z.object({ state: z.enum(["usable", "none"]), text: z.string(), report: v2CampaignEvidenceTextSchema.nullable() }).strict(),
   update: z.string().nullable(),
   newCollectionReport: v2CampaignEvidenceTextSchema.nullable(),
-}).strict();
-const v2CampaignWindowFields = {
-  cycle: z.number().int().min(1).max(6), revision: z.number().int().nonnegative(),
-  situation: z.string(), claim: z.string().nullable(), claimCost: z.string().nullable(), brief: v2CampaignBriefTextSchema, standingIntent: v2StandingIntentSchema,
-  position: z.object({
+  collectionNote: z.string().nullable(),
+  caseUpdate: z.string().nullable(),
+}).strict().refine(({ warning, newCollectionReport, collectionNote }) =>
+  (warning.state === "usable") === !!warning.report && !!newCollectionReport === !!collectionNote,
+  "A warning needs its own sighting, and a new collection needs its receipt.");
+export const v2CampaignPositionSchema = z.object({
     beaconExposure: v2BeaconExposureSchema, beaconPreparation: v2BeaconPreparationSchema,
     reserveCondition: v2ReserveConditionSchema, partnerConsent: v2PartnerConsentSchema,
     consultationPromise: v2ConsultationPromiseSchema, partnerAuthority: v2PartnerAuthoritySchema,
     politicalConcession: v2PoliticalConcessionSchema, liaisonObligation: v2LiaisonObligationSchema,
     latticeInvestment: v2LatticeInvestmentSchema, sourceUsed: z.boolean(),
-  }).strict(),
+    usedClaim: z.object({ turn: z.union([z.literal(5), z.literal(6)]), claim: z.string() }).strict().nullable(),
+}).strict();
+const v2CampaignWindowFields = {
+  cycle: z.number().int().min(1).max(6), revision: z.number().int().nonnegative(),
+  title: z.string(), situation: z.string(), claim: z.string().nullable(), claimCost: z.string().nullable(),
+  claimSupport: z.tuple([v2CampaignEvidenceTextSchema, v2CampaignEvidenceTextSchema]).nullable(),
+  brief: v2CampaignBriefTextSchema, standingIntent: v2StandingIntentSchema,
+  position: v2CampaignPositionSchema,
 };
 export const v2CampaignWindowSchema = z.discriminatedUnion("kind", [
   z.object({
     ...v2CampaignWindowFields, kind: z.literal("command"), attention: z.literal(2),
     issues: z.array(z.object({
-      id: z.string(), officer: v2OfficerSchema, recommendedOrderId: z.string(),
+      id: z.string(), title: z.string(), officer: v2OfficerSchema, recommendedOrderId: z.string(),
       orders: z.array(z.object({ id: z.string(), label: z.string(), personal: z.boolean(), terms: z.array(z.string()) }).strict()),
       mayDefer: z.boolean(), reasons: z.array(z.string()), dissent: z.string().nullable(),
     }).strict()),
-    collection: z.object({ defaultTarget: v2LatticeTargetSchema, targets: z.array(v2LatticeTargetSchema) }).strict().nullable(),
+    collection: z.object({
+      defaultTarget: v2LatticeTargetSchema, targets: z.array(v2LatticeTargetSchema).min(2).max(3),
+      previous: v2LatticeTargetSchema.nullable(),
+      questions: z.record(v2LatticeTargetSchema, z.object({ label: z.string(), purpose: z.string() }).strict()),
+    }).strict().nullable(),
   }).strict(),
   z.object({
     ...v2CampaignWindowFields, kind: z.literal("confrontation"), cycle: z.literal(6),
     crisis: z.enum(["seizure-underway", "threshold-confrontation", "pressure-receding"]),
     routes: z.array(v2TerminalRouteSchema).min(1), routeTerms: z.partialRecord(v2TerminalRouteSchema, z.string()),
+    routeContext: z.array(z.string()).min(1).max(3),
   }).strict(),
 ]);
 export type V2CampaignWindow = z.infer<typeof v2CampaignWindowSchema>;
+
+// Public views are rebuilt from the verified archive. They are never accepted as orders or stored as truth.
+export const kestrelBeatSchema = z.object({
+  cycle: z.number().int().min(1).max(5), headline: z.string(),
+  changes: z.array(z.string()), orders: z.array(z.string()), next: z.string(), advance: z.string(),
+}).strict();
+export type KestrelBeat = z.infer<typeof kestrelBeatSchema>;
+
+export const kestrelDebriefSchema = z.object({
+  outcome: v2TerminalResultSchema, response: v2TerminalRouteSchema, position: v2CampaignPositionSchema,
+  recap: z.array(z.string()).min(1).max(5),
+  whatHqBelieved: z.array(v2CampaignBriefTextSchema).length(6),
+  whatActuallyHappened: z.array(z.string()).length(6),
+}).strict();
+export type KestrelDebrief = z.infer<typeof kestrelDebriefSchema>;
+
+export const kestrelPlaySchema = z.object({
+  revision: z.number().int().nonnegative(),
+  windows: z.array(v2CampaignWindowSchema).min(1).max(6),
+  consequences: z.array(kestrelBeatSchema).max(5),
+  debrief: kestrelDebriefSchema.nullable(),
+}).strict().refine(({ windows, consequences, debrief, revision }) =>
+  windows.length === consequences.length + 1 && (!debrief || windows.length === 6)
+  && windows.every((window, index) => window.cycle === index + 1)
+  && consequences.every((beat, index) => beat.cycle === index + 1)
+  && revision === windows.at(-1)!.revision + (debrief ? 1 : 0),
+  "The campaign view is out of sequence.");
+export type KestrelPlay = z.infer<typeof kestrelPlaySchema>;
+export const kestrelStorageSchema = z.object({ id: z.uuid(), session: v2SessionSchema }).strict();
+export const kestrelSessionViewSchema = z.object({ id: z.uuid(), play: kestrelPlaySchema }).strict();
+export type KestrelSessionView = z.infer<typeof kestrelSessionViewSchema>;
+export const kestrelOpeningSchema = z.object({ intent: v2StandingIntentSchema }).strict();
+export const kestrelBriefingSchema = z.object({
+  mission: z.string(), situation: z.string(), command: z.string(),
+  direction: z.object({
+    mainPriority: z.object({ question: z.string(), answers: z.record(v2MainPrioritySchema, z.string()) }).strict(),
+    redLine: z.object({ question: z.string(), answers: z.record(v2RedLineSchema, z.string()) }).strict(),
+    toleratedCost: z.object({ question: z.string(), answers: z.record(v2ToleratedCostSchema, z.string()) }).strict(),
+    defaultStyle: z.object({ question: z.string(), answers: z.record(v2DefaultStyleSchema, z.string()) }).strict(),
+  }).strict(),
+}).strict();
+export type KestrelBriefing = z.infer<typeof kestrelBriefingSchema>;
+export const kestrelOrdersSchema = z.union([
+  v2CommandSetSchema.extend({ cycle: z.number().int().min(1).max(5), dispositions: z.array(v2IssueDispositionSchema).min(1).max(4) }),
+  v2TerminalCommandSchema.extend({ cycle: z.literal(6) }),
+]);
+export type KestrelOrders = z.infer<typeof kestrelOrdersSchema>;
+export const kestrelDraftReviewSchema = z.discriminatedUnion("valid", [
+  z.object({ valid: z.literal(true), notices: z.array(z.string()) }).strict(),
+  z.object({ valid: z.literal(false), message: z.string() }).strict(),
+]);
+export type KestrelDraftReview = z.infer<typeof kestrelDraftReviewSchema>;

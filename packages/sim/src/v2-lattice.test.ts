@@ -108,8 +108,9 @@ test("priority defaults and all six distinct ordered target pairs resolve at zer
       assert.throws(() => run.command(landing), /current cycle/);
     }
   }
-  for (const first of [landing, auxiliary, sequence]) {
-    for (const second of [landing, auxiliary, sequence].filter((target) => target !== first)) {
+  const targets = [landing, auxiliary, sequence] as const;
+  for (const first of targets) {
+    for (const second of targets.filter((target) => target !== first)) {
       const run = fixture();
       run.decide();
       assert.equal(run.command(first).postState.latticeTasks?.at(-1)?.target, first);
@@ -161,7 +162,7 @@ test("replay rejects missing or substituted target evidence and rejects the pred
   const run = fixture();
   run.decide();
   run.command();
-  for (const target of [undefined, sequence]) {
+  for (const target of [undefined, sequence] as const) {
     const save = structuredClone(run.snapshot());
     const entry = save.actionLedger.at(-1);
     assert.ok(entry?.kind === "command-set");
@@ -173,8 +174,11 @@ test("replay rejects missing or substituted target evidence and rejects the pred
     assert.throws(() => run.context(5, save), /authoritative re-execution/);
   }
   const predecessor = JSON.parse(canonicalV2Json(run.snapshot()));
-  predecessor.identity.rulesetVersion = "0.5.0-prototype";
-  assert.throws(() => run.context(5, predecessor), /0\.7\.0-prototype/);
+  for (const version of ["0.5.0-prototype", "0.6.0-prototype", "0.7.0-prototype"]) {
+    predecessor.identity.rulesetVersion = version;
+    assert.throws(() => run.context(5, predecessor),
+      (error: unknown) => error instanceof Error && error.message.includes(v2CurrentRulesetVersion));
+  }
 });
 
 test("focused collection keeps landing available and a later landing result refreshes warning", () => {

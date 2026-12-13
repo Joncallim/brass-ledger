@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { type V2CampaignRecords, v2OpeningCampaignRecords } from "@brass-ledger/shared";
-import { getV2TerminalRoutes, resolveV2TerminalRoute, type V2TerminalIntel } from "./v2-terminal";
+import { getV2TerminalContext, getV2TerminalOffers, getV2TerminalRoutes, resolveV2TerminalRoute, type V2TerminalIntel } from "./v2-terminal";
 
 const none: V2TerminalIntel = {
   warning: { state: "none", basisEvidenceInstanceId: null },
@@ -43,4 +43,48 @@ test("two groups with the same evidence instance cannot support Hold And Expose"
     supportingInstanceIds: ["same", "same"], supportingCorroborationGroupIds: ["physical-staging", "operational-sequence"],
   } };
   assert.ok(!getV2TerminalRoutes(joint, "pressure-receding", duplicate).includes("hold-and-expose"));
+});
+
+test("the threshold offer discloses overreaction for a concession or an exhausted reserve, without counting inherited costs twice", () => {
+  const crisis = "threshold-confrontation";
+  const paid: V2CampaignRecords = { ...joint, partnerAuthority: "concession", politicalConcession: "active" };
+  const offers = getV2TerminalOffers(paid, crisis, none);
+  assert.deepEqual(getV2TerminalContext(paid, crisis, none), {
+    position: "prepared", coordination: "concession", source: "unsupported",
+  });
+  assert.deepEqual(offers, [
+    { route: "quiet-denial", term: "prepared-position", addedCosts: [], partnerEffect: "unchanged", reserveEffect: "unchanged" },
+    { route: "joint-visible-denial", term: "joint-reserve", addedCosts: ["overreaction"], partnerEffect: "improve", reserveEffect: "worsen" },
+  ]);
+  const committed = resolveV2TerminalRoute(paid, crisis, none, "joint-visible-denial");
+  assert.deepEqual(committed.terminal.severeCosts, ["overreaction", "concession-active"]);
+  assert.deepEqual(getV2TerminalOffers({ ...joint, reserveCondition: "strained" }, crisis, none)[1]!.addedCosts,
+    ["overreaction", "reserve-brittle"]);
+  assert.deepEqual(getV2TerminalOffers(joint, crisis, none)[1]!.addedCosts, []);
+  assert.deepEqual(getV2TerminalOffers(paid, "seizure-underway", warning)[1]!.addedCosts, []);
+  assert.doesNotMatch(JSON.stringify(offers), /classification|beaconHeld|partnerAccess|supporting|priority/);
+});
+
+test("only known constraints and incremental costs appear with the final responses", () => {
+  const crisis = "seizure-underway";
+  const intel: V2TerminalIntel = { ...none, publicCaseBasis: {
+    state: "credible-source-sensitive", direction: "preparation",
+    supportingInstanceIds: ["private-a", "private-b"], supportingCorroborationGroupIds: ["physical-staging", "operational-sequence"],
+  } };
+  const fragile = { ...joint, reserveCondition: "brittle" } as const;
+  const context = getV2TerminalContext(fragile, crisis, intel);
+  assert.deepEqual(context, { position: "unprepared", coordination: "brittle", source: "available" });
+  const offers = getV2TerminalOffers(fragile, crisis, intel);
+  assert.deepEqual(offers, [
+    { route: "emergency-mobilisation", term: "emergency-hold", addedCosts: ["emergency-surge"], partnerEffect: "unchanged", reserveEffect: "unchanged" },
+    { route: "hold-and-expose", term: "expose-source", addedCosts: ["attribution-source-exposed"], partnerEffect: "improve", reserveEffect: "unchanged" },
+  ]);
+  assert.doesNotMatch(JSON.stringify({ offers, context }), /private-|physical-staging|operational-sequence|quiet-denial|joint-visible-denial/);
+  const spent = resolveV2TerminalRoute(fragile, crisis, intel, "hold-and-expose").campaign;
+  assert.equal(getV2TerminalContext(spent, crisis, intel).source, "used");
+  assert.equal(getV2TerminalContext(prepared, crisis, none).position, "late");
+  assert.equal(getV2TerminalContext(prepared, crisis, warning).position, "clean");
+  assert.equal(getV2TerminalContext(prepared, "pressure-receding", intel).source, "unneeded");
+  assert.equal(getV2TerminalContext({ ...prepared, partnerConsent: "withdrawn" }, crisis, intel).source, "inadequate");
+  assert.equal(getV2TerminalOffers({ ...prepared, reserveCondition: "strained" }, crisis, none)[0]!.partnerEffect, "worsen");
 });

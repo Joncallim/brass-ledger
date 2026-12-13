@@ -434,8 +434,8 @@ There is no persisted credible-opportunity mirror.
 
 Player-safe issue copy states the exact current claim:
 
-- “We can substantiate a seizure-preparation case.”
-- “We can substantiate a coercive or deceptive pressure case.”
+- “We can show that Ravellan is preparing to seize Beacon.”
+- “We can show that Ravellan is using pressure to intimidate or mislead us.”
 
 ### `hold-attribution`
 

@@ -353,6 +353,7 @@ export function kestrelHqBeliefModelDigest(): string {
     modelId: "kestrel-hq-belief-v1",
     scenarioId: "kestrel-strait",
     reducerSemanticsId: "kestrel-binary-hypothesis-v1",
+    publicCaseSemantics: "verified-origins-current-opposition-newest-support-v2",
     definitionCount: 19,
     definitions: sorted,
   };

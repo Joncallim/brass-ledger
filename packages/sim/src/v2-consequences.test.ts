@@ -46,13 +46,19 @@ import {
 const opening: V2CampaignRecords = v2OpeningCampaignRecords;
 const withRecords = (overrides: Partial<V2CampaignRecords>): V2CampaignRecords => ({ ...opening, ...overrides });
 
-const credibleBasis = (direction: "preparation" | "coercion"): V2HqPublicCaseBasis => ({
+const credibleBasis = (direction: "preparation" | "coercion"): Extract<V2HqPublicCaseBasis, { state: "credible-source-sensitive" }> => ({
   state: "credible-source-sensitive", direction,
   supportingInstanceIds: ["evidence-a", "evidence-b"],
   supportingCorroborationGroupIds: ["physical-staging", "auxiliary-tasking"],
 });
-const tentativeBasis: V2HqPublicCaseBasis = { state: "tentative", direction: "preparation", supportingInstanceIds: ["evidence-a"], supportingCorroborationGroupIds: ["physical-staging"] };
-const directionlessBasis: V2HqPublicCaseBasis = { state: "tentative", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] };
+const tentativeBasis: V2HqPublicCaseBasis = {
+  state: "tentative", direction: "preparation", blocker: "no-independent-corroboration",
+  supportingInstanceIds: ["evidence-a"], supportingCorroborationGroupIds: ["physical-staging"],
+};
+const directionlessBasis: V2HqPublicCaseBasis = {
+  state: "tentative", direction: null, blocker: "competing-public-cases",
+  supportingInstanceIds: ["evidence-a", "evidence-b"], supportingCorroborationGroupIds: ["physical-staging", "auxiliary-tasking"],
+};
 const noCase: V2HqPublicCaseBasis = { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] };
 
 /** Intervened final orders (every commander-only order must be intervened). */
@@ -356,7 +362,7 @@ describe("AC-2 extends the existing command-set resolver", () => {
   const issue = (id: string, recommended: string, other: string): V2AgendaIssue => ({ id, responsibleOfficer: "operations", recommendedOrderId: recommended, authoredOrders: [{ id: recommended }, { id: other }], mayDefer: false });
   const agenda = [issue("watch", "ordinary-watch", "reinforce-watch"), issue("consult", "informal-liaison", "formal-consultation-agreement")];
   const intent = { mainPriority: "beacon-security", redLine: "civilian-shipping", toleratedCost: "political-friction", defaultStyle: "quiet-preparation" } as const;
-  const state = { cycle: 1, seed: "s", ravellan: { posture: "testing", preparation: "none", observations: [] }, campaign: opening, standingIntent: intent } as const;
+  const state: V2Session["state"] = { cycle: 1, seed: "s", ravellan: { posture: "testing", preparation: "none", observations: [] }, campaign: opening, standingIntent: intent };
   const command = (dispositions: unknown[]) => ({ cycle: 1, expectedRevision: 2, dispositions });
   // Placeholder entries; the last ends at `state`, as a validated prefix would.
   const prefix = (length: number) => ({ history: { initialState: state, initialStateDigest: "0".repeat(64), actionLedger: Array.from({ length }, (_, i) => ({ kind: "intent-declaration", postRevision: i + 1, postStateHash: i === length - 1 ? v2StateHash(state) : "0".repeat(64) })) as unknown as V2ActionLedger } });
@@ -439,7 +445,7 @@ describe("AC-3 attribution availability and source use", () => {
   it("the client cannot submit a basis or direction", () => {
     const issue: V2AgendaIssue = { id: "attr", responsibleOfficer: "political", recommendedOrderId: "hold-attribution", authoredOrders: [{ id: "hold-attribution" }, { id: "use-attribution" }], mayDefer: false };
     const intent = { mainPriority: "beacon-security", redLine: "civilian-shipping", toleratedCost: "political-friction", defaultStyle: "quiet-preparation" } as const;
-    const state = { cycle: 5, seed: "s", ravellan: { posture: "testing", preparation: "none", observations: [] }, campaign: opening, standingIntent: intent } as const;
+    const state: V2Session["state"] = { cycle: 5, seed: "s", ravellan: { posture: "testing", preparation: "none", observations: [] }, campaign: opening, standingIntent: intent };
     const prefix1 = { history: { initialState: state, initialStateDigest: "0".repeat(64), actionLedger: [{ kind: "intent-declaration", postRevision: 1, postStateHash: v2StateHash(state) }] as unknown as V2ActionLedger } };
     const forged = { cycle: 5, expectedRevision: 1, dispositions: [{ issueId: "attr", kind: "intervene", orderId: "use-attribution", direction: "coercion", supportingEvidenceInstanceIds: ["x", "y"] }] };
     assert.throws(() => resolveV2CommandSet(state, 1, [issue], forged, prefix1), (e: unknown) => e instanceof V2CommandValidationError && e.code === "v2_invalid_command");
@@ -474,7 +480,7 @@ describe("AC-4 versioning and trusted replay", () => {
   const agendaProvider = (state: Pick<V2Session["state"], "cycle">) => agendaFor(state.cycle);
 
   function buildSession(cycles: number): V2Session {
-    const ravellan = { posture: "testing", preparation: "none", observations: [] } as const;
+    const ravellan: V2Session["state"]["ravellan"] = { posture: "testing", preparation: "none", observations: [] };
     const initialState = { cycle: 1, seed: "kestrel-seed", ravellan, campaign: opening, standingIntent: null } as const;
     const base = { id: "v2-save-1", campaignId: "v2-campaign-1", identity, initialState, updatedAt: "2026-09-02T00:00:00.000Z" };
     const ledger: V2ActionLedger = [];
@@ -544,7 +550,8 @@ describe("AC-4 versioning and trusted replay", () => {
     const earlier = JSON.parse(JSON.stringify(session));
     earlier.identity.rulesetVersion = "0.4.0-prototype";
     delete earlier.initialState.campaign; delete earlier.state.campaign;
-    assert.throws(() => validateV2ReplaySkeleton(earlier, identity, agendaProvider), /0\.7\.0-prototype/);
+    assert.throws(() => validateV2ReplaySkeleton(earlier, identity, agendaProvider),
+      (error: unknown) => error instanceof Error && error.message.includes(v2CurrentRulesetVersion));
     const relabelled = JSON.parse(JSON.stringify(session));
     relabelled.identity.rulesetVersion = "0.4.0-prototype";
     assert.throws(() => validateV2ReplaySkeleton(relabelled, identity, agendaProvider));
@@ -596,7 +603,7 @@ describe("AC-4 versioning and trusted replay", () => {
   });
 
   it("a delegated quiet-reinforcement package enters a ledger", () => {
-    const state = { cycle: 5, seed: "s", ravellan: { posture: "testing", preparation: "none", observations: [] }, campaign: opening, standingIntent: intent } as const;
+    const state: V2Session["state"] = { cycle: 5, seed: "s", ravellan: { posture: "testing", preparation: "none", observations: [] }, campaign: opening, standingIntent: intent };
     const agenda: V2AgendaIssue[] = [{ id: "beacon", responsibleOfficer: "operations", recommendedOrderId: "quiet-reinforce-beacon", authoredOrders: [{ id: "quiet-reinforce-beacon" }, { id: "hold-beacon-posture" }], mayDefer: false }];
     const entry = createV2CommandSetLedgerEntry(state, 1, agenda, { cycle: 5, expectedRevision: 1, dispositions: [{ issueId: "beacon", kind: "delegate" }] }, { history: { initialState: state, initialStateDigest: "0".repeat(64), actionLedger: [{ kind: "intent-declaration", postRevision: 1, postStateHash: v2StateHash(state) }] as unknown as V2ActionLedger } });
     assert.equal(entry.postState.campaign.reserveCondition, "strained");

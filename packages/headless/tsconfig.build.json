@@ -8,6 +8,7 @@
     "src"
   ],
   "exclude": [
+    "src/lab/**",
     "src/**/*.test.ts",
     "src/**/*.js",
     "src/**/*.d.ts"

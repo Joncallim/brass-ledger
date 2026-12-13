@@ -686,7 +686,8 @@
   },
   "warningTransitionsAcross4112Schedules": {
     "gained": 1656,
-    "headlineTrajectoriesContainingLoss": 11,
+    "headlineTrajectoriesContainingLoss": 10,
+    "basisTrajectoriesContainingLoss": 11,
     "initialNone": 4112,
     "lostMixed": 0,
     "lostStale": 552,

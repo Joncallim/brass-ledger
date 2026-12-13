@@ -1,185 +1,40 @@
-import { isResolvedKestrelContent, kestrelBriefCopy, type resolveKestrelContent } from "@brass-ledger/content";
+import { isResolvedKestrelContent, type resolveKestrelContent } from "@brass-ledger/content";
 import {
-  type V2CampaignWindow, type V2EvidenceSummary, type V2Session, type V2StaffReason, type V2StandingIntent,
-  type V2TerminalResult, v2CampaignWindowSchema, v2CommandSetSchema, v2OpeningCampaignRecords,
-  v2StandingIntentSchema, v2TerminalCommandSchema,
+  kestrelOrdersSchema, kestrelPlaySchema, v2CommandSetSchema, v2OpeningCampaignRecords, v2SessionSchema,
+  v2StandingIntentSchema, v2TerminalCommandSchema, type KestrelBeat, type KestrelDebrief, type KestrelDraftReview,
+  type KestrelOrders, type KestrelPlay, type V2CampaignWindow, type V2Session, type V2StandingIntent,
 } from "@brass-ledger/shared";
 import {
   createKestrelAgendaProvider, createV2IntentDeclarationLedgerEntry, createV2PublicCaseBasisProvider,
-  createV2RavellanDecisionLedgerEntry, resolveV2Consequences, createV2VerifiedCommandSetLedgerEntry, createV2VerifiedTerminalEntry,
-  deriveKestrelStaffAdvice, deriveV2BaseHqBeliefAtCycle, getV2AgendaPublicState, getV2LatticeTargets,
-  getV2TerminalOffers, getV2DueCollectionDefinition, initializeV2RavellanState, validateV2ReplayAndCreateContext, v2CrisisFamily,
-  v2FinalSessionDigest, v2InitialStateDigest, type V2VerifiedProjectionContext, type V2TerminalIntel,
+  createV2RavellanDecisionLedgerEntry, createV2VerifiedCommandSetLedgerEntry, createV2VerifiedTerminalEntry,
+  deriveV2BaseHqBeliefAtCycle, initializeV2RavellanState, validateV2ReplayAndCreateContext,
+  v2FinalSessionDigest, v2InitialStateDigest, V2CommandValidationError, V2ConsequenceError, V2ReplayValidationError,
+  type V2VerifiedProjectionContext,
 } from "@brass-ledger/sim";
+import { consequence, debriefFor, draftNotices } from "./kestrel-reveal";
+import { safeCampaignWindow } from "./kestrel-window";
 
+export { kestrelLabel } from "@brass-ledger/shared";
 type Content = ReturnType<typeof resolveKestrelContent>;
-type Provider = (window: V2CampaignWindow) => unknown | Promise<unknown>;
-type Beat = { cycle: number; changes: string[]; orders: string[] };
+type Opening = { content: Content; seed: string; intent: V2StandingIntent };
+type Provider = (window: V2CampaignWindow, review: (draft: unknown) => KestrelDraftReview) => unknown | Promise<unknown>;
 const commandReply = v2CommandSetSchema.omit({ cycle: true, expectedRevision: true });
 const finalReply = v2TerminalCommandSchema.omit({ expectedRevision: true });
-const exceptional = new Set(["public-accusation", "request-partner-liaison", "use-attribution"]);
-const situations = [
-  "Commercial traffic is under pressure. Set Beacon’s watch and decide what to promise the partner.",
-  "Ships still report interference. Decide how to respond on the water and in public.",
-  "Routine reports point in different directions. Decide how much reserve and intelligence coverage to commit.",
-  "The visible pressure pattern has changed. Use the window to recover, prepare, or demonstrate strength.",
-  "Beacon, the reserve, and the partner need a decision together. Review current warning and authority.",
-] as const;
-const crisisText = {
-  "seizure-underway": "An attempt to seize Beacon is underway.",
-  "threshold-confrontation": "Ravellan is openly challenging coalition control at Beacon.",
-  "pressure-receding": "The immediate pressure at Beacon is receding.",
-};
-const truthText = {
-  probe_shipping: "Ravellan pressured commercial shipping.",
-  seed_deception: "Ravellan tried to mislead coalition intelligence.",
-  prepare_beacon_seizure: "Ravellan advanced preparations for a seizure.",
-  pause_consolidate: "Ravellan paused to consolidate.",
-  attempt_seizure: "Ravellan attempted to seize Beacon.",
-  threshold_challenge: "Ravellan challenged the coalition at the threshold.",
-  abort_and_pressure: "Ravellan stood down from the confrontation and returned to pressure.",
-};
-
-export function kestrelLabel(id: string): string {
-  const words = id.replace(/-c[1-3]$/, "").replace(/-/g, " ");
-  return words[0]?.toUpperCase() + words.slice(1);
-}
-function copy(ref: string): string {
-  const line = kestrelBriefCopy[ref];
-  if (line === undefined) throw new Error(`Missing Kestrel brief text: ${ref}`);
-  return line;
-}
-function reasonText(reason: V2StaffReason): string {
-  switch (reason.kind) {
-    case "boundary": return `Protects ${reason.value.replace(/-/g, " ")}.`;
-    case "no-clean-option": return `Every staff option puts ${reason.value.replace(/-/g, " ")} at risk.`;
-    case "priority": return `Supports ${reason.value.replace(/-/g, " ")}.`;
-    case "style": return `Follows your preference for ${reason.value.replace(/-/g, " ")}.`;
-    case "tolerated-cost": return `Accepts ${reason.value.replace(/-/g, " ")} under your direction.`;
-    case "commitment": return "Keeps a standing commitment.";
-    case "commitment-breach": return `Breaks the ${reason.value.replace(/-/g, " ")}.`;
-    case "professional-tie": return "This is the responsible officer’s preference among otherwise equal orders.";
-    case "staff-baseline": return "Staff recommends the routine course.";
-    case "immediate-authority": return "The partner’s authority allows immediate action.";
-    case "unilateral-tempo": return "Acting first buys time at a cost to the partnership.";
-    case "authority-fallback": return "Staff stays with a quieter option because visible action lacks compatible authority.";
-    case "warning-boundary-tension": return "There is a current warning, but your direction protects the reserve.";
-  }
-}
-function readBelief(context: V2VerifiedProjectionContext, cycle: number, content: Content) {
-  const { definitions, beliefDigest, collection } = content.recommendation;
-  const belief = deriveV2BaseHqBeliefAtCycle(context, cycle, definitions, beliefDigest, collection);
-  if (belief.kind !== "ready") throw new Error(`The turn ${cycle} briefing is not ready.`);
-  return belief.snapshot;
-}
-function safeCampaignWindow(session: V2Session, context: V2VerifiedProjectionContext, content: Content): V2CampaignWindow {
-  const publicState = getV2AgendaPublicState(context);
-  const { cycle, revision, standingIntent, campaign: { attributionSourceState, ...fields } } = publicState;
-  const snapshot = readBelief(context, cycle, content);
-  const brief = snapshot.brief;
-  const summaries = (items: V2EvidenceSummary[]) => items.map((item) => ({
-    report: copy(item.summaryRef), source: copy(item.sourceContextRef),
-    limitations: (content.recommendation.definitions.get(item.definitionId)?.limitationRefs ?? [item.limitationRef]).map(copy),
-  }));
-  const due = cycle === 5 || cycle === 6 ? getV2DueCollectionDefinition(context, cycle, content.recommendation.collection) : null;
-  const definition = due === null ? undefined : content.recommendation.definitions.get(due);
-  const newCollectionReport = definition ? {
-    report: copy(definition.summaryRef), source: copy(definition.sourceContextRef), limitations: definition.limitationRefs.map(copy),
-  } : null;
-  const warningUpdate = snapshot.delta.warningChange;
-  const updates: string[] = [];
-  if (["gained", "refreshed", "lost-stale", "lost-superseded", "lost-mixed"].includes(warningUpdate)) updates.push(copy(`intel.warning.${warningUpdate}`));
-  const judgementChange = snapshot.delta.assessmentChange;
-  if (judgementChange !== "initial" && judgementChange !== "unchanged") updates.push(copy(`intel.change.${judgementChange}`));
-  const update = updates.join(" ") || null;
-  const warningBasis = brief.warning.basisEvidence;
-  const separateWarning = warningBasis && ![...brief.basisEvidence, ...brief.contraryEvidence].some(({ definitionId, observedCycle }) =>
-    definitionId === warningBasis.definitionId && observedCycle === warningBasis.observedCycle)
-    ? summaries([warningBasis])[0] ?? null : null;
-  const common = {
-    cycle, revision, standingIntent,
-    position: { ...fields, sourceUsed: attributionSourceState === "used" },
-    brief: {
-      heading: cycle === 6 ? "What Intelligence knew immediately before the confrontation became overt" : "Intelligence brief",
-      judgement: copy(brief.judgementRef), basis: summaries(brief.basisEvidence), contrary: summaries(brief.contraryEvidence),
-      gap: copy(brief.keyGapRef), watch: copy(brief.watchForRef),
-      warning: { state: brief.warning.state, text: copy(brief.warning.state === "usable" ? "intel.warning.usable" : "intel.warning.none-late"), report: separateWarning },
-      update, newCollectionReport,
-    },
-  };
-  if (cycle === 6) {
-    const last = session.actionLedger.find((entry) => entry.kind === "ravellan-decision" && entry.cycle === 6);
-    if (last?.kind !== "ravellan-decision") throw new Error("The confrontation is not ready.");
-    const crisis = v2CrisisFamily(last.decision.action);
-    const offers = getV2TerminalOffers(session.state.campaign, crisis, snapshot);
-    const routes = offers.map(({ route }) => route);
-    const claim = routes.includes("hold-and-expose") && snapshot.publicCaseBasis.direction !== null
-      ? copy(`intel.public-claim.${snapshot.publicCaseBasis.direction}`) : null;
-    return v2CampaignWindowSchema.parse({
-      ...common, kind: "confrontation", crisis, situation: crisisText[crisis], routes, claim,
-      claimCost: claim ? "Public use exposes the protected source permanently." : null,
-      routeTerms: Object.fromEntries(offers.map(({ route, term }) => [route, routeTerms[term]])),
-    });
-  }
-  const staff = deriveKestrelStaffAdvice(context, content.recommendation);
-  const targets = getV2LatticeTargets(session.state, content.recommendation.collection);
-  const issues = staff.agenda.map((issue, index) => ({
-    id: issue.id, officer: issue.responsibleOfficer, recommendedOrderId: issue.recommendedOrderId, mayDefer: issue.mayDefer,
-    orders: issue.authoredOrders.map(({ id }) => ({
-      id, label: kestrelLabel(id), personal: exceptional.has(id),
-      terms: orderTerms(content, cycle, issue.id, id, common.position),
-    })),
-    reasons: staff.advice[index]!.reasons.map(reasonText),
-    dissent: staff.advice[index]!.dissent ? "Intelligence recommends holding the reserve while the reports conflict." : null,
-  }));
-  return v2CampaignWindowSchema.parse({
-    ...common, kind: "command", situation: situations[cycle - 1], attention: 2, issues,
-    collection: targets[0] ? { defaultTarget: targets[0], targets } : null,
-    claim: staff.attributionClaim ? copy(`intel.public-claim.${staff.attributionClaim}`) : null,
-    claimCost: staff.attributionClaim ? "Public use exposes the source permanently and requires immediate partner authority or acting first." : null,
-  });
-}
-
-function orderTerms(content: Content, cycle: number, issueId: string, orderId: string, state: V2CampaignWindow["position"]): string[] {
-  const issue = content.recommendation.agenda[cycle as 1 | 2 | 3 | 4 | 5].find(({ id }) => id === issueId);
-  const order = issue?.courses.find(({ id }) => id === orderId);
-  const terms = (order?.costs ?? []).map((cost) => `Trade-off: ${cost.replace(/-/g, " ")}.`);
-  switch (orderId) {
-    case "formal-consultation-agreement": terms.push("Opens a rapid channel and commits HQ to consult before major escalation."); break;
-    case "visible-patrol-surge": terms.push("Without an active channel and joint warning, allied consent worsens and an active promise is breached."); break;
-    case "reroute-and-monitor": terms.push("Disrupts shipping and yields a narrower report next turn."); break;
-    case "focus-staging-collection": terms.push("Costs Beacon coverage now and returns a focused report next turn."); break;
-    case "reassure-partner": terms.push(state.partnerConsent === "cooperative" ? "Signals unity without changing consent." : "Improves consent and signals unity."); break;
-    case "request-partner-liaison": terms.push("Creates an obligation in exchange for one narrower report next turn."); break;
-    case "recover-reserve":
-    case "emergency-consolidation": terms.push("Recovers readiness at a cost to Beacon coverage."); break;
-    case "quiet-reinforce-beacon": terms.push(state.beaconPreparation === "prepared" ? "Uses the prepared plan without spending more reserve." : "Preparing the plan costs reserve."); break;
-    case "visible-reinforce-beacon":
-    case "use-attribution": terms.push("Requires immediate authority: a concession, acting first, or Honour with an active channel and accessible ally."); break;
-    case "honour-consultation": terms.push("Immediate sensitive orders still need an active channel and an accessible ally."); break;
-    case "act-then-inform": terms.push("Requires a sensitive order. Can break commitments and worsens consent."); break;
-    case "political-concession": terms.push("Buys immediate authority at a severe political cost."); break;
-  }
-  return terms;
-}
-
-const routeTerms = {
-  "late-reaction": "Hold through a late reaction. This spends reserve and carries a severe cost.",
-  "exposed-threshold": "Hold Beacon, but the exposed position worsens ally consent.",
-  "prepared-position": "Use the position already in place without a fresh reserve commitment.",
-  "joint-reserve": "Use allied authority. Spend reserve and improve consent where there is room.",
-  "expose-source": "Preserve Beacon while making the public claim. Exposes the source permanently.",
-  "emergency-hold": "Can hold Beacon at severe cost, using the reserve.",
-  "best-effort": "Last resort. The current reserve cannot hold Beacon.",
-};
 
 function configuration(content: Content) {
   if (!isResolvedKestrelContent(content)) throw new Error("The campaign requires a trusted resolved Kestrel content bundle.");
   const { definitions, beliefDigest, collection } = content.recommendation;
   const agenda = createKestrelAgendaProvider(content.recommendation);
   const basis = createV2PublicCaseBasisProvider(definitions, beliefDigest, collection);
-  const terminalIntel = (context: V2VerifiedProjectionContext) => readBelief(context, 6, content);
-  return { content, agenda, basis, collection, terminalIntel };
+  const terminalIntel = (context: V2VerifiedProjectionContext) => {
+    const result = deriveV2BaseHqBeliefAtCycle(context, 6, definitions, beliefDigest, collection);
+    if (result.kind !== "ready") throw new Error("The final briefing is not ready.");
+    return result.snapshot;
+  };
+  const validate = (raw: unknown, cycle: number) => validateV2ReplayAndCreateContext(
+    raw, content.identity, cycle, agenda, basis, collection, "seeded-opening", terminalIntel,
+  );
+  return { agenda, basis, collection, terminalIntel, validate };
 }
 
 function append(session: V2Session, entry: V2Session["actionLedger"][number]): V2Session {
@@ -187,71 +42,73 @@ function append(session: V2Session, entry: V2Session["actionLedger"][number]): V
   return { ...changed, finalStateDigest: v2FinalSessionDigest(changed) };
 }
 
-function consequence(
-  entry: Extract<V2Session["actionLedger"][number], { kind: "command-set" }>,
-  prefix: V2Session["actionLedger"],
-  derivePublicCaseBasis: () => V2TerminalIntel["publicCaseBasis"],
-): Beat {
-  const { campaign: before } = entry.preState;
-  const { campaign: after } = entry.postState;
-  const changes: string[] = [];
-  const { facts } = resolveV2Consequences({
-    cycle: entry.commandSet.cycle, pre: before, finalOrders: entry.finalOrders,
-    priorLedger: prefix, derivePublicCaseBasis,
-  });
-  const authority = (ids: readonly string[]) => ids.map((id) => {
-    const order = entry.finalOrders.find((candidate) => candidate.orderId === id);
-    return `${order?.disposition === "delegate" ? "Staff" : "You"}: ${kestrelLabel(id)}`;
-  }).join("; ");
-  for (const [key, label] of [
-    ["beaconExposure", "Beacon exposure"], ["beaconPreparation", "Beacon preparation"], ["reserveCondition", "Reserve"],
-    ["partnerConsent", "Partner consent"], ["consultationPromise", "Consultation promise"], ["partnerAuthority", "Partner authority"],
-    ["politicalConcession", "Political concession"], ["liaisonObligation", "Liaison obligation"],
-  ] as const) {
-    const sources = [...new Set(facts.filter(({ stateField }) => stateField === key).flatMap(({ sourceOrderIds }) => sourceOrderIds))];
-    if (before[key] !== after[key]) changes.push(`${label}: ${before[key]} → ${after[key]}${sources.length ? ` (${authority(sources)})` : ""}.`);
-    else if (facts.filter(({ stateField, contributionRef }) => stateField === key && contributionRef && contributionRef !== "+0").length > 1) {
-      changes.push(`${label} stayed ${before[key]} after the orders took effect together (${authority(sources)}).`);
-    }
-  }
-  if (after.attributionSourceUse.state !== before.attributionSourceUse.state) changes.push("The protected source was exposed and cannot be used again.");
-  if (after.latticeInvestment.state !== before.latticeInvestment.state) changes.push(`Lattice is ${after.latticeInvestment.state === "unreachable" ? "no longer achievable" : "now operational"}.`);
-  else if (after.latticeInvestment.state === "on-track" && before.latticeInvestment.state === "on-track"
-    && after.latticeInvestment.protectedThroughCycle !== before.latticeInvestment.protectedThroughCycle) changes.push("Lattice remains on schedule.");
-  const task = entry.postState.latticeTasks?.find(({ cycle }) => cycle === entry.commandSet.cycle);
-  if (task) changes.push(`${kestrelLabel(task.target)} will report on turn ${task.cycle + 1}.`);
-  return { cycle: entry.commandSet.cycle, changes, orders: entry.finalOrders.map((order) => order.orderId
-    ? `${order.disposition === "delegate" ? "Staff" : "You"}: ${kestrelLabel(order.orderId)}` : `Deferred: ${kestrelLabel(order.issueId)}`) };
+function openWindow(session: V2Session) {
+  return append(session, createV2RavellanDecisionLedgerEntry(session.state, session.revision));
+}
+
+/** The archive stays with the caller that owns the session. Providers receive only a public window. */
+export function startKestrelCampaign(input: Opening): V2Session {
+  if (!input.seed.trim()) throw new Error("Enter a nonempty campaign seed.");
+  configuration(input.content);
+  const { identity } = input.content;
+  const intent = v2StandingIntentSchema.parse(input.intent);
+  const ravellan = initializeV2RavellanState({ campaignSeed: input.seed, rulesetId: identity.ruleset, scenarioId: identity.scenarioId });
+  const initialState: V2Session["state"] = {
+    seed: input.seed, cycle: 1, campaign: v2OpeningCampaignRecords, standingIntent: null, ravellan: { ...ravellan, observations: [] },
+  };
+  const initialStateDigest = v2InitialStateDigest(identity, initialState);
+  const root = { id: `kestrel-${initialStateDigest.slice(0, 20)}`, campaignId: identity.scenarioId, identity,
+    state: initialState, initialState, initialStateDigest, revision: 0, actionLedger: [], updatedAt: "1970-01-01T00:00:00.000Z" };
+  const initial = { ...root, finalStateDigest: v2FinalSessionDigest(root) };
+  return openWindow(append(initial, createV2IntentDeclarationLedgerEntry(initialState, 0, { cycle: 1, expectedRevision: 0, intent })));
 }
 
 export type KestrelCampaignRun = {
-  session: V2Session; windows: V2CampaignWindow[]; consequences: Beat[];
-  debrief: { outcome: V2TerminalResult; whatHqBelieved: V2CampaignWindow["brief"][]; whatActuallyHappened: string[] };
+  session: V2Session; windows: V2CampaignWindow[]; consequences: KestrelBeat[]; debrief: KestrelDebrief;
 };
 
-/** Reconstruct a completed campaign and its original public briefings from trusted content. */
-export function replayKestrelCampaign(raw: unknown, bundle: Content): KestrelCampaignRun {
-  const { content, agenda, basis, collection, terminalIntel } = configuration(bundle);
-  const validate = (cycle: number) => validateV2ReplayAndCreateContext(raw, content.identity, cycle, agenda, basis, collection, "seeded-opening", terminalIntel);
-  const { session } = validate(6);
-  const outcome = session.state.terminal;
-  if (outcome === undefined) throw new Error("The campaign has no final response to replay.");
-  const windows = Array.from({ length: 6 }, (_, i) => {
-    const { session: verified, context } = validate(i + 1);
-    // The public facts come from the verified cut even though the whole archive is available.
-    const cut = verified.actionLedger.find((entry) => entry.kind === "ravellan-decision" && entry.cycle === i + 1);
-    if (cut === undefined) throw new Error("The completed archive is missing a briefing cut.");
-    return safeCampaignWindow({ ...verified, state: cut.postState }, context, content);
-  });
-  return {
-    session, windows, consequences: session.actionLedger.filter((entry) => entry.kind === "command-set").map((entry) => consequence(
-      entry, session.actionLedger.slice(0, entry.preRevision), () => basis(validate(entry.commandSet.cycle).context, entry.commandSet.cycle),
-    )),
-    debrief: {
-      outcome, whatHqBelieved: windows.map(({ brief }) => brief),
-      whatActuallyHappened: session.actionLedger.flatMap((entry) => entry.kind === "ravellan-decision" ? [truthText[entry.decision.action]] : []),
-    },
-  };
+// Archive metadata is outside the game hash. Accept only the deterministic
+// opening produced here, never another seed format or a client-selected id.
+function archive(raw: unknown): V2Session {
+  const session = v2SessionSchema.parse(raw);
+  if (!session.initialState.seed.trim() || session.campaignId !== session.identity.scenarioId
+    || session.id !== `kestrel-${session.initialStateDigest.slice(0, 20)}`
+    || session.updatedAt !== "1970-01-01T00:00:00.000Z") {
+    throw new V2ReplayValidationError("v2_ledger_transition_invalid", "This is not a canonical Kestrel campaign.");
+  }
+  const tail = session.actionLedger.at(-1);
+  if (tail?.kind !== "ravellan-decision" && tail?.kind !== "terminal-response") {
+    throw new V2ReplayValidationError("v2_ledger_transition_invalid", "The campaign has no current command window.");
+  }
+  return session;
+}
+
+function reconstruct(raw: unknown, content: Content) {
+  const { validate, basis } = configuration(content);
+  const first = validate(archive(raw), 1);
+  const { session } = first;
+  const tail = session.actionLedger.at(-1)!;
+  const contexts = session.actionLedger.filter((entry) => entry.kind === "ravellan-decision").map((cut) =>
+    ({ cut, context: cut.cycle === 1 ? first.context : validate(session, cut.cycle).context }));
+  const windows = contexts.map(({ cut, context }) => safeCampaignWindow(cut, context, content));
+  const consequences = session.actionLedger.filter((entry) => entry.kind === "command-set").map((entry) => consequence(
+    entry, session.actionLedger.slice(0, entry.preRevision),
+    () => basis(contexts[entry.commandSet.cycle - 1]!.context, entry.commandSet.cycle), content,
+  ));
+  const debrief = tail.kind === "terminal-response" ? debriefFor(session, windows, content) : null;
+  const play = kestrelPlaySchema.parse({ windows, consequences, revision: session.revision, debrief });
+  return { session, play };
+}
+
+/** Rebuild only legitimate historical cuts and the current public view. */
+export function readKestrelCampaign(raw: unknown, content: Content): KestrelPlay {
+  return reconstruct(raw, content).play;
+}
+
+export function replayKestrelCampaign(raw: unknown, content: Content): KestrelCampaignRun {
+  const { session, play: { windows, consequences, debrief } } = reconstruct(raw, content);
+  if (!debrief) throw new Error("The campaign has no final response to replay.");
+  return { session, windows, consequences, debrief };
 }
 
 export class KestrelOrderError extends Error {
@@ -263,44 +120,90 @@ export class KestrelOrderError extends Error {
   }
 }
 
-/** Execute the authored six-turn campaign with a player-safe command provider. */
-export async function runKestrelCampaign(input: { content: Content; seed: string; intent: V2StandingIntent; provider: Provider; onConsequence?: (beat: Beat) => void }): Promise<KestrelCampaignRun> {
-  if (!input.seed.trim()) throw new Error("Enter a nonempty campaign seed.");
-  const { content, agenda, basis, collection, terminalIntel } = configuration(input.content);
-  const { identity } = content;
-  const intent = v2StandingIntentSchema.parse(input.intent);
-  const ravellan = initializeV2RavellanState({ campaignSeed: input.seed, rulesetId: identity.ruleset, scenarioId: identity.scenarioId });
-  const initialState: V2Session["state"] = {
-    seed: input.seed, cycle: 1, campaign: v2OpeningCampaignRecords, standingIntent: null, ravellan: { ...ravellan, observations: [] },
-  };
-  const initialStateDigest = v2InitialStateDigest(identity, initialState);
-  const root = { id: `kestrel-${initialStateDigest.slice(0, 20)}`, campaignId: identity.scenarioId, identity,
-    state: initialState, initialState, initialStateDigest, revision: 0, actionLedger: [], updatedAt: "1970-01-01T00:00:00.000Z" };
-  let session: V2Session = { ...root, finalStateDigest: v2FinalSessionDigest(root) };
-  session = append(session, createV2IntentDeclarationLedgerEntry(session.state, 0, { cycle: 1, expectedRevision: 0, intent }));
+function resolveOrder(session: V2Session, content: Content, orders: KestrelOrders) {
+  const { agenda, basis, collection, terminalIntel } = configuration(content);
+  const models = { publicCaseBasisProvider: basis, collectionModel: collection };
+  if (session.actionLedger.at(-1)?.kind !== "ravellan-decision" || session.state.cycle !== orders.cycle) {
+    throw new V2CommandValidationError("v2_wrong_cycle", "This is not the current command window.");
+  }
+  if ("route" in orders) {
+    const { cycle: _, ...command } = orders;
+    return createV2VerifiedTerminalEntry(session, content.identity, agenda, command, models, terminalIntel);
+  }
+  return createV2VerifiedCommandSetLedgerEntry(session, content.identity, agenda, orders, models);
+}
+
+/** Commit only a player command. A new command window includes its own verified system decision. */
+export function submitKestrelOrders(raw: unknown, content: Content, draft: unknown): V2Session {
+  const session = archive(raw);
+  const entry = resolveOrder(session, content, kestrelOrdersSchema.parse(draft));
+  const next = append(session, entry);
+  return entry.kind === "terminal-response" ? next : openWindow(next);
+}
+
+export function kestrelDraftMessage(error: unknown): string {
+  if (error instanceof V2ConsequenceError || error instanceof V2CommandValidationError) {
+    switch (error.code) {
+      case "v2_act_without_sensitive_action":
+        return "Act then inform needs open reinforcement or a public claim. Change the authority order or add one of those actions.";
+      case "v2_sensitive_action_without_authority":
+        return "Open reinforcement or a public claim needs immediate authority. Consultation alone is too slow without an active channel and an accessible partner. Change the action or choose a concession or Act then inform.";
+      case "v2_intervention_limit": return "You can change two orders. Return one to staff before choosing another.";
+      case "v2_illegal_collection": return "Choose a remaining Lattice question or keep the staff choice.";
+      case "v2_illegal_terminal": return "Choose an available response to this confrontation.";
+      case "v2_wrong_cycle":
+      case "v2_stale_revision": return "The campaign has moved on. Refresh the briefing before issuing orders.";
+    }
+  }
+  return "Review all the orders for this turn. One or more choices are unavailable.";
+}
+
+/** No ledger entry, state patch, judgement or outcome leaves this dry run. */
+export function reviewKestrelOrders(raw: unknown, content: Content, draft: unknown): KestrelDraftReview {
+  const orders = kestrelOrdersSchema.safeParse(draft);
+  if (!orders.success) return { valid: false, message: kestrelDraftMessage(null) };
+  const session = archive(raw);
+  try {
+    const entry = resolveOrder(session, content, orders.data);
+    return { valid: true, notices: entry.kind === "command-set" ? draftNotices(entry) : [] };
+  } catch (error) {
+    if (!(error instanceof V2ConsequenceError || error instanceof V2CommandValidationError)) throw error;
+    return { valid: false, message: kestrelDraftMessage(error) };
+  }
+}
+
+function playerDraft(reply: unknown, window: V2CampaignWindow) {
+  const order = window.kind === "command" ? commandReply.parse(reply) : finalReply.parse(reply);
+  return { ...order, cycle: window.cycle, expectedRevision: window.revision };
+}
+
+/** Execute one provider call per turn. Reviewing a draft never alters the checkpoint or advances the simulation. */
+export async function runKestrelCampaign(input: Opening & { provider: Provider; onConsequence?: (beat: KestrelBeat) => void }): Promise<KestrelCampaignRun> {
+  const { content } = input;
+  const { validate, basis } = configuration(content);
+  let session = startKestrelCampaign(input);
   const windows: V2CampaignWindow[] = [];
   for (let cycle = 1; cycle <= 6; cycle += 1) {
-    session = append(session, createV2RavellanDecisionLedgerEntry(session.state, session.revision));
-    const verified = validateV2ReplayAndCreateContext(session, identity, cycle, agenda, basis, collection, "seeded-opening", terminalIntel);
-    const window = safeCampaignWindow(verified.session, verified.context, content);
+    const verified = validate(session, cycle);
+    const cut = verified.session.actionLedger.at(-1);
+    if (cut?.kind !== "ravellan-decision") throw new Error("The current briefing is not ready.");
+    const window = safeCampaignWindow(cut, verified.context, content);
     windows.push(window);
-    let acceptedCommand: Extract<V2Session["actionLedger"][number], { kind: "command-set" }> | undefined;
+    const checkpoint = session;
+    const review = (draft: unknown): KestrelDraftReview => {
+      const schema = window.kind === "command" ? commandReply : finalReply;
+      if (!schema.safeParse(draft).success) return { valid: false, message: kestrelDraftMessage(null) };
+      return reviewKestrelOrders(checkpoint, content, playerDraft(draft, window));
+    };
     try {
-      const reply = await input.provider(structuredClone(window));
-      if (window.kind === "command") {
-        const command = { ...commandReply.parse(reply), cycle, expectedRevision: session.revision };
-        const entry = createV2VerifiedCommandSetLedgerEntry(session, identity, agenda, command, { publicCaseBasisProvider: basis, collectionModel: collection });
-        session = append(session, entry);
-        acceptedCommand = entry;
-      } else {
-        const command = { ...finalReply.parse(reply), expectedRevision: session.revision };
-        session = append(session, createV2VerifiedTerminalEntry(session, identity, agenda, command, { publicCaseBasisProvider: basis, collectionModel: collection }, terminalIntel));
-      }
+      const reply = await input.provider(structuredClone(window), review);
+      session = submitKestrelOrders(checkpoint, content, playerDraft(reply, window));
     } catch (error) {
-      throw new KestrelOrderError(cycle, window.kind, structuredClone(session), error instanceof Error ? error.message : String(error), error);
+      throw new KestrelOrderError(cycle, window.kind, structuredClone(checkpoint), error instanceof Error ? error.message : String(error), error);
     }
-    if (acceptedCommand && input.onConsequence) {
-      input.onConsequence(consequence(acceptedCommand, session.actionLedger.slice(0, acceptedCommand.preRevision), () => basis(verified.context, cycle)));
+    const accepted = session.actionLedger[checkpoint.revision];
+    if (accepted?.kind === "command-set" && input.onConsequence) {
+      input.onConsequence(consequence(accepted, checkpoint.actionLedger, () => basis(verified.context, cycle), content));
     }
   }
   const replayed = replayKestrelCampaign(session, content);
@@ -309,10 +212,7 @@ export async function runKestrelCampaign(input: { content: Content; seed: string
 }
 
 /** Small, deterministic batches for the design lab. Each run owns a fresh ledger. */
-export async function runKestrelBatch(
-  content: Content,
-  scenarios: readonly { seed: string; intent: V2StandingIntent; provider: Provider }[],
-): Promise<KestrelCampaignRun[]> {
+export async function runKestrelBatch(content: Content, scenarios: readonly { seed: string; intent: V2StandingIntent; provider: Provider }[]): Promise<KestrelCampaignRun[]> {
   if (scenarios.length === 0 || scenarios.length > 512) throw new RangeError("A Kestrel batch requires between 1 and 512 campaigns.");
   const results: KestrelCampaignRun[] = [];
   for (const scenario of scenarios) results.push(await runKestrelCampaign({ ...scenario, content }));

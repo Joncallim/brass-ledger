@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { v2CurrentRulesetVersion, v2OpeningCampaignRecords, type V2AgendaIssue, type V2Identity, type V2Session } from "@brass-ledger/shared";
+import { v2CurrentRulesetVersion, v2OpeningCampaignRecords, v2RavellanObservationSchema, type V2AgendaIssue, type V2Identity, type V2Session } from "@brass-ledger/shared";
 import {
   createV2CommandSetLedgerEntry,
   createV2IntentDeclarationLedgerEntry,
@@ -31,7 +31,7 @@ const identity: V2Identity = {
   ruleset: "v2", rulesetVersion: v2CurrentRulesetVersion, scenarioId: "kestrel-strait", contentVersion: "2026.09.02",
   contentDigest: "a".repeat(64),
 };
-const ravellan = { posture: "genuine_preparation", preparation: "developing", observations: [] } as const;
+const ravellan: V2Session["state"]["ravellan"] = { posture: "genuine_preparation", preparation: "developing", observations: [] };
 
 function validSession(): V2Session {
   const initialState = { cycle: 1, seed: "kestrel-seed", ravellan, campaign: v2OpeningCampaignRecords, standingIntent: null } as const;
@@ -71,14 +71,21 @@ test("V2 canonical SHA-256 has stable hard-coded vectors", () => {
   assert.equal(canonicalV2Json({ é: 4, z: 1, ä: 3, Å: 2 }), '{"z":1,"Å":2,"ä":3,"é":4}');
   assert.equal(v2Sha256({ é: 4, z: 1, ä: 3, Å: 2 }), "997c7e2cf5d27456c0e6bfb9006a736c2f156f753e419c06ee6f61d7872d8190");
   const session = validSession();
-  assert.equal(session.initialStateDigest, "febf84bec1d7f6c0bf666dd71bb4420be0b84452f2ab5f884e6d805a1b549550");
-  assert.equal(session.finalStateDigest, "8bfde67d2fdf11ba1463d7e7e153bbbd634f2a67ae368a90568af7bd70015636");
+  assert.equal(session.initialStateDigest, "d3c07c550e420b311a71ca77192d14c907aaafa32baca4ddd7939d87839a8ed1");
+  assert.equal(session.finalStateDigest, "a90b156d7f22c649d8e6d459ab574ad6fac10ee33970df658e7f1b83ec4cecc3");
+  // Only the ruleset changes in this fixture. The previous bytes remain stable
+  // even though importing a save from that prototype must now fail.
+  const previous = { tag: "v2", ...identity, rulesetVersion: "0.7.0-prototype",
+    initialState: session.initialState, preState: session.initialState, postState: session.state };
+  assert.equal(v2Sha256({ ...previous, action: null }), "febf84bec1d7f6c0bf666dd71bb4420be0b84452f2ab5f884e6d805a1b549550");
+  assert.equal(v2Sha256({ ...previous, action: [] }), "8bfde67d2fdf11ba1463d7e7e153bbbd634f2a67ae368a90568af7bd70015636");
 });
 
 test("V2 digest evidence changes for every identity field", () => {
   const state = { cycle: 1, seed: "kestrel-seed", ravellan, campaign: v2OpeningCampaignRecords };
   const baseline = v2InitialStateDigest(identity, state);
   const changed: V2Identity[] = [
+    // @ts-expect-error This input intentionally violates the current literal version.
     { ...identity, rulesetVersion: "different" },
     { ...identity, scenarioId: "other-scenario" },
     { ...identity, contentVersion: "other-content" },
@@ -205,7 +212,7 @@ test("opening intent declaration is the sole non-advancing prerequisite for comm
   assert.throws(() => validateV2ReplaySkeleton({ ...session, initialState: { ...initialState, standingIntent: intent } }, identity), (error: unknown) => error instanceof V2ReplayValidationError && error.code === "v2_ledger_transition_invalid");
 });
 
-const observation = (signal: "beacon_coverage_signal" | "visible_denial_signal" | "coalition_unity_signal" | "reserve_exhaustion_signal" | "ravellan_discovery_signal", value: "weak" | "credible" | "withheld" | "demonstrated" | "fractured" | "coherent" | "suspected", observedCycle = 1) => ({ signal, value, observedCycle, source: "authored-public-signal" }) as never;
+const observation = (signal: "beacon_coverage_signal" | "visible_denial_signal" | "coalition_unity_signal" | "reserve_exhaustion_signal" | "ravellan_discovery_signal", value: "weak" | "credible" | "withheld" | "demonstrated" | "fractured" | "coherent" | "suspected", observedCycle = 1) => v2RavellanObservationSchema.parse({ signal, value, observedCycle, source: "authored-public-signal" });
 const policy = (posture: "genuine_preparation" | "coercive_feint" | "testing", preparation: "none" | "developing" | "ready", cycle: number, activeObservations: readonly ReturnType<typeof observation>[] = []) => chooseV2RavellanAction({ cycle, posture, preparation, activeObservations });
 
 test("#99 evaluates every GP, CF, and T row with exact preparation and cycle-two skip semantics", () => {
@@ -263,6 +270,7 @@ test("#99 Ravellan system ledger re-executes policy, lifecycle, hashes, and cano
   const state = {
     cycle: 3,
     seed: "kestrel-seed",
+    campaign: v2OpeningCampaignRecords,
     standingIntent: intent,
     ravellan: {
       posture: "coercive_feint" as const,
