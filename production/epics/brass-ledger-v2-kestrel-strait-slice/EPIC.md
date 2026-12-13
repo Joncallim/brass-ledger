@@ -7,6 +7,8 @@
 
 Read the [campaign roadmap](CAMPAIGN-ROADMAP.md) for the six turns, the paths choices can take, and what each development story adds to a playthrough.
 
+The [private alpha](ALPHA-PLAYTEST.md) includes the terminal campaign and an opt-in browser playtest. The browser uses the same rules, reports and debrief. Stories 005–008 still need the lab findings and three-player review resolved before formal acceptance. The regular desktop build excludes the playtest.
+
 ## Goal
 
 You command a coalition HQ holding the Beacon Channel relay for six cycles against
@@ -33,6 +35,7 @@ human playtests (machine work cannot pass the human gate).
 
 ## Open product decisions (escalated, not invented)
 
+- **BLOCKED: PRODUCT DECISION REQUIRED** · The fourth ending requires a decision on Emergency Mobilisation. See [why Beacon always holds](ALPHA-PLAYTEST.md#why-beacon-always-holds). The alpha uses the existing rule.
 - C5 Operations/Political dissent is not authored anywhere (`24` says "where authored").
 - `60-DECISION-LOG` D50 (`used|expired`) conflicts with `25` §2 (`unspent|used`); stories
   follow `25`.
@@ -47,7 +50,7 @@ human playtests (machine work cannot pass the human gate).
 | 001 | Persistent consequences and irreversible source use (#101) | Integration | Complete | N/A (minimal) |
 | 002 | Lattice capability and collection tasks (#102) | Integration | Complete | N/A (minimal) |
 | 003 | Staff recommendation and dissent (#98) | Logic | Complete | N/A (minimal) |
-| 004 | Complete six-cycle headless run with content identity (#103, #104) | Integration | In Progress | N/A (minimal) |
+| 004 | Complete six-cycle headless run with content identity (#103, #104) | Integration | Complete | N/A (minimal) |
 | 005 | Command Room, thin stand-in (#105) | UI | Blocked | N/A (minimal) |
 | 006 | Consequence Reveal, thin stand-in (#106) | UI | Blocked | N/A (minimal) |
 | 007 | Command Room, deepened (#105) | UI | Blocked | N/A (minimal) |

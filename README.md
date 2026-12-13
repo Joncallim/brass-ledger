@@ -4,6 +4,27 @@ Brass Ledger is a headless-first strategic leadership simulator about running a 
 
 The project is built as a solo-developer-friendly TypeScript monorepo with shared schemas, replay validation, a compiled CLI, a Fastify API, and an Obsidian-style design vault.
 
+## Play Kestrel Strait
+
+The private alpha takes you through one six-turn campaign. Keep Beacon in coalition hands while keeping the local partner on your side. Decide what to trust, which staff orders to change and how much of your reserve to commit.
+
+If you have an offline download, extract it and follow `READ ME.txt`. To build the same game from a fresh checkout with Node.js 22 or newer, run
+
+```bash
+npm ci
+npm run release:kestrel
+node kestrel-release/play.mjs
+```
+
+The launcher opens `http://127.0.0.1:4318/kestrel/`. Keep the terminal open and press Ctrl+C when you finish. In a development build, visit `/kestrel/` on the server printed by `npm run dev`. The regular desktop distribution keeps its original campaign.
+
+- Choose **Begin campaign** and give the staff four instructions. On each of the first five turns, leave their orders alone or change up to two. **Review orders** shows commitments and costs before you confirm.
+- Issued orders save locally. Use the same browser profile and address to resume. Closing a draft discards unissued changes.
+- On turn six, choose a response and read the outcome. The debrief compares the reports you had with what Ravellan actually did. **Save replay** exports the full record, including the opponent’s history. **Campaigns & replays** opens a completed record from the same build as a separate campaign.
+- The prototype version is `0.8.0-prototype`. Older V2 saves remain untouched and cannot be loaded into this version.
+
+The [playtest notes](production/epics/brass-ledger-v2-kestrel-strait-slice/ALPHA-PLAYTEST.md) describe the current limits, the human study and the open ending decision. The [packaging guide](scripts/kestrel/README.md) covers offline downloads.
+
 ## Workspace Layout
 
 | Path | Purpose |
@@ -64,7 +85,9 @@ npm run kestrel --workspace @brass-ledger/cli -- --demo --seed beacon-channel --
 npm run kestrel --workspace @brass-ledger/cli -- --replay /tmp/kestrel-run.json
 ```
 
-The archive includes the private campaign history and is written only after the finale. Choose a new export path for each run. The browser screen study is separate from this terminal campaign.
+The archive includes the private campaign history and is written only after the finale. Choose a new export path for each run. The CLI and browser can open each other’s completed replays from the same build.
+
+Run `npm run check:kestrel` for a focused TypeScript check. For a quick offline check of the campaign rules run `npm run --silent kestrel:lab -- --quick --summary`. The [full lab](packages/headless/src/lab/README.md) explores every legal campaign and contains spoilers.
 
 ## Release Build
 

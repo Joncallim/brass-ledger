@@ -1,25 +1,23 @@
 # Story 008: Consequence Reveal, deepened (#106)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: Blocked — BLOCKED: start gate (29 §1), and no design doc yet (`design/gdd/consequence-reveal.md`; run `/design-system consequence-reveal` first)
+> **Status**: Blocked — formal acceptance awaits #107 review and three fresh players under 29 §1.
 > **Layer**: Presentation
 > **Type**: UI
 > **Estimate**: L
 > **Build step**: deepen — consequence reveal and debrief UI
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: —
+> **Last Updated**: 2026-12-13
 
 [See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
 
 ## Context
 
-**GDD**: `design/game-brief.md`; system doc `design/gdd/consequence-reveal.md` (not yet written)
+**GDD**: `design/game-brief.md`; system doc `design/gdd/consequence-reveal.md`
 **Requirement**: Brief Your systems: consequence reveal and debrief UI
-**Contract**: `GROCER/POTATO/V2/29-CONSEQUENCE-REVEAL-CONTRACT.md` (canonical). The design doc
-`/design-system` writes should point to 29, not restate it.
+**Contract**: `GROCER/POTATO/V2/29-CONSEQUENCE-REVEAL-CONTRACT.md` (canonical).
 
-This builds what the V2 plan puts after the smoke test. The product owner chose to write
-the story now (2026-11-18).
+The [private alpha](ALPHA-PLAYTEST.md) exercises this flow. Its automated checks leave the human gate open.
 
 **ADR Governing Implementation**: N/A (minimal — no ADRs)
 **ADR Decision Summary**: N/A (minimal — no ADRs)
@@ -34,18 +32,16 @@ the story now (2026-11-18).
 
 ## Acceptance Criteria
 
-- [ ] **AC-1**: The consequence reveal and debrief are built out as `design/gdd/consequence-reveal.md` describes.
+- [ ] **AC-1** · Identify staff and personal decisions separately and explain combined effects once, including promises, liaison and authority.
+- [ ] **AC-2** · Connect reports to previous decisions and distinguish a new warning, a refreshed warning and one that expired. Preserve limitations and the public claim as it was made.
+- [ ] **AC-3** · Show the result after the response. Reveal Ravellan’s actions only in the debrief, alongside the original turn records.
+- [ ] **AC-4** · Keep a maximum of five changes in the initial view and preserve the rest in the record. Keep the V1 After Action experience intact.
 
 ---
 
 ## Implementation Notes
 
-Write `design/gdd/consequence-reveal.md` with `/design-system consequence-reveal` first, as a
-pointer to contract 29. Its criteria then replace AC-1 here, and the QA lead reviews them
-before this story is built. Expect them to cover the rest of 29 §15: provenance
-distinctions, delegated callbacks, exact order-independent C2/C5 narration, promise/liaison/
-authority transitions, warning gained/refreshed/lost-stale, attribution reveal without raw
-support IDs, terminal post-route state, V1 After Action unchanged.
+See the [Consequence Reveal reference](../../../design/gdd/consequence-reveal.md). The numbered contracts remain authoritative.
 
 ---
 
@@ -64,7 +60,7 @@ support IDs, terminal post-route state, V1 After Action unchanged.
 
 ## QA Test Cases
 
-*Test cases not yet defined — QL-STORY-READY: NOT ASSESSED (design/gdd/consequence-reveal.md missing). Run /qa-plan, or re-run the QA lead, once the design doc exists.*
+Compare the two partner journeys, the warning expiry and refresh paths, and both source decisions. Check the initial reveal, expanded record and exported replay against the same turn in the server history. Ask a fresh player to explain one consequence after the run and record which link in the story was unclear.
 
 ---
 
@@ -73,7 +69,7 @@ support IDs, terminal post-route state, V1 After Action unchanged.
 **Story Type**: UI
 **Required evidence**: a retained screenshot of each screen touched in `production/qa/evidence/` (BLOCKING).
 
-**Status**: [ ] Not yet created
+[Private build evidence](../../qa/evidence/kestrel/README.md) is available for review. Formal sign-off remains open.
 
 ---
 

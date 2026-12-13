@@ -1,5 +1,7 @@
 # Hand-off to Codex — Brass Ledger
 
+> **Update for 2026-12-13** · The original handoff below describes an earlier revision. Stories 001–004 are complete. Start with the [private campaign and open decisions](../../production/epics/brass-ledger-v2-kestrel-strait-slice/ALPHA-PLAYTEST.md) and [launch instructions](../../README.md#play-kestrel-strait). The human tests are still outstanding.
+
 > **Written**: 2026-12-10, at the end of a Claude Code session.
 > **Branch**: `claude/modest-wright-2d3n96` · **PR**: [Joncallim/brass-ledger#125](https://github.com/Joncallim/brass-ledger/pull/125)
 > **Head at hand-off**: `8b54f6f` plus the commit adding this file. All work is pushed; nothing is uncommitted.

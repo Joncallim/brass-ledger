@@ -1,13 +1,13 @@
 # Story 005: Command Room, thin stand-in (#105)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: Blocked — BLOCKED: start gate (28 §1): #104 complete → #107 complete → formative smoke does not trigger stop/redesign
+> **Status**: Blocked — formal acceptance awaits #107 review and three fresh players under 28 §1.
 > **Layer**: Presentation
 > **Type**: UI
 > **Estimate**: M
 > **Build step**: thin — Command Room browser UI
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: —
+> **Last Updated**: 2026-12-13
 
 [See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
 
@@ -18,8 +18,7 @@
 **Contract**: `GROCER/POTATO/V2/28-COMMAND-ROOM-INTERACTION-CONTRACT.md` §1–§7, §19;
 `38-PLAYER-SAFE-PROJECTION-CONTRACT.md`.
 
-This builds what the V2 plan puts after the smoke test. The product owner chose to write
-the story now (2026-11-18); it is not built before its start gate clears.
+The [private alpha](ALPHA-PLAYTEST.md) exercises this flow. Its automated checks leave the human gate open.
 
 **ADR Governing Implementation**: N/A (minimal — no ADRs)
 **ADR Decision Summary**: N/A (minimal — no ADRs)
@@ -62,7 +61,7 @@ the story now (2026-11-18); it is not built before its start gate clears.
 ## Files
 
 - `apps/web/src/` (Command Room component and route)
-- `apps/web/src/command-room.test.tsx`
+- `apps/web/test/kestrel-campaign.test.tsx`
 - `production/qa/evidence/` (screenshots)
 
 ---
@@ -89,9 +88,9 @@ the story now (2026-11-18); it is not built before its start gate clears.
 ## Test Evidence
 
 **Story Type**: UI
-**Required evidence**: a retained screenshot of each screen touched in `production/qa/evidence/` (BLOCKING), plus component tests in `apps/web/src/command-room.test.tsx`.
+**Required evidence**: a retained screenshot of each screen touched in `production/qa/evidence/` (BLOCKING), plus component tests in `apps/web/test/kestrel-campaign.test.tsx`.
 
-**Status**: [ ] Not yet created
+[Private build evidence](../../qa/evidence/kestrel/README.md) is available for review. Formal sign-off remains open.
 
 ---
 

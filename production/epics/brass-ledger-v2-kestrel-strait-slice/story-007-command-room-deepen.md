@@ -1,25 +1,23 @@
 # Story 007: Command Room, deepened (#105)
 
 > **Epic**: Brass Ledger — V2 Kestrel Strait slice
-> **Status**: Blocked — BLOCKED: start gate (28 §1), and no design doc yet (`design/gdd/command-room.md`; run `/design-system command-room` first)
+> **Status**: Blocked — formal acceptance awaits #107 review and three fresh players under 28 §1.
 > **Layer**: Presentation
 > **Type**: UI
 > **Estimate**: L
 > **Build step**: deepen — Command Room browser UI
 > **Manifest Version**: N/A (minimal — no control manifest)
-> **Last Updated**: —
+> **Last Updated**: 2026-12-13
 
 [See how this story fits the playable campaign](CAMPAIGN-ROADMAP.md#what-each-development-story-adds-to-the-playthrough).
 
 ## Context
 
-**GDD**: `design/game-brief.md`; system doc `design/gdd/command-room.md` (not yet written)
+**GDD**: `design/game-brief.md`; system doc `design/gdd/command-room.md`
 **Requirement**: Brief Your systems: Command Room browser UI
-**Contract**: `GROCER/POTATO/V2/28-COMMAND-ROOM-INTERACTION-CONTRACT.md` (canonical). The design
-doc `/design-system` writes should point to 28, not restate it.
+**Contract**: `GROCER/POTATO/V2/28-COMMAND-ROOM-INTERACTION-CONTRACT.md` (canonical).
 
-This builds what the V2 plan puts after the smoke test. The product owner chose to write
-the story now (2026-11-18).
+The [private alpha](ALPHA-PLAYTEST.md) exercises this flow. Its automated checks leave the human gate open.
 
 **ADR Governing Implementation**: N/A (minimal — no ADRs)
 **ADR Decision Summary**: N/A (minimal — no ADRs)
@@ -34,17 +32,16 @@ the story now (2026-11-18).
 
 ## Acceptance Criteria
 
-- [ ] **AC-1**: The Command Room is built out as `design/gdd/command-room.md` describes.
+- [ ] **AC-1** · Give the player a staff choice for Lattice, allow a free change, show which earlier question is unavailable and preserve the choice through confirmation.
+- [ ] **AC-2** · Show the current warning separately from any assessment or public claim. Show the supporting reports and the permanent cost of using the source.
+- [ ] **AC-3** · Explain conflicting orders without changing them. Offer exactly the legal final responses. Recover from stale tabs and interrupted saves.
+- [ ] **AC-4** · Operate a command and reveal using only the keyboard at a narrow viewport.
 
 ---
 
 ## Implementation Notes
 
-Write `design/gdd/command-room.md` with `/design-system command-room` first, as a pointer to
-contract 28. Its criteria then replace AC-1 here, and the QA lead reviews them before this
-story is built. Expect them to cover the rest of 28 §19: Lattice default/retarget control,
-explicit C5/C6 warning, package conflicts without repair, attribution disclosure, safe C6
-routes, stale drafts, keyboard/accessibility.
+See the [Command Room reference](../../../design/gdd/command-room.md). The numbered contracts remain authoritative.
 
 ---
 
@@ -63,7 +60,7 @@ routes, stale drafts, keyboard/accessibility.
 
 ## QA Test Cases
 
-*Test cases not yet defined — QL-STORY-READY: NOT ASSESSED (design/gdd/command-room.md missing). Run /qa-plan, or re-run the QA lead, once the design doc exists.*
+Run the Kestrel browser suite with real server saves. Include the turn-five authority conflict, both directions of the public claim, the second Lattice question, the keyboard journey, concurrent drafts and interruption before and after save. Compare the final menu with the server projection. Have a fresh player explain what will be issued before confirming.
 
 ---
 
@@ -72,7 +69,7 @@ routes, stale drafts, keyboard/accessibility.
 **Story Type**: UI
 **Required evidence**: a retained screenshot of each screen touched in `production/qa/evidence/` (BLOCKING).
 
-**Status**: [ ] Not yet created
+[Private build evidence](../../qa/evidence/kestrel/README.md) is available for review. Formal sign-off remains open.
 
 ---
 
