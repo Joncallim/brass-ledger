@@ -6,8 +6,11 @@ on:
       - ".github/workflows/desktop-package.yml"
       - "desktop/**"
       - "scripts/desktop-package-smoke.mjs"
+      - "scripts/kestrel/**"
+      - "scripts/package-kestrel.py"
       - "scripts/release*.mjs"
       - "scripts/validate-generated-assets.mjs"
+      - "apps/cli/**"
       - "apps/server/**"
       - "apps/web/**"
       - "packages/**"
@@ -19,8 +22,11 @@ on:
       - ".github/workflows/desktop-package.yml"
       - "desktop/**"
       - "scripts/desktop-package-smoke.mjs"
+      - "scripts/kestrel/**"
+      - "scripts/package-kestrel.py"
       - "scripts/release*.mjs"
       - "scripts/validate-generated-assets.mjs"
+      - "apps/cli/**"
       - "apps/server/**"
       - "apps/web/**"
       - "packages/**"
@@ -80,3 +86,12 @@ jobs:
       - name: Smoke packaged desktop on Windows
         if: runner.os == 'Windows'
         run: node scripts/desktop-package-smoke.mjs
+      - name: Stage the private Kestrel browser build
+        run: |
+          npm run build --workspace @brass-ledger/web -- --mode playtest
+          node scripts/release.mjs --playtest
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Play six turns from the native Kestrel ZIP
+        run: python scripts/kestrel/smoke.py --download-runtime
