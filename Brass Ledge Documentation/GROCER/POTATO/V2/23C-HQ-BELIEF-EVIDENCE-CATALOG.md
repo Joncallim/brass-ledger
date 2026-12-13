@@ -236,41 +236,41 @@ Replacement is persistent. Older evidence never resurrects after the replacement
 
 | Ref | Exact copy |
 | --- | --- |
-| `intel.source.routine-opening` | Routine maritime reporting |
-| `intel.source.routine-maritime` | Routine maritime surveillance |
-| `intel.source.routine-logistics` | Routine regional logistics reporting |
-| `intel.source.routine-disposition` | Routine force-disposition coverage |
-| `intel.source.visible-pattern` | Visible pressure-pattern reporting |
-| `intel.source.reroute-monitoring` | Monitoring created by the shipping reroute |
-| `intel.source.focused-staging` | Focused staging-area collection |
-| `intel.source.lattice-landing` | Lattice landing-force collection |
-| `intel.source.lattice-auxiliary` | Lattice auxiliary-tasking collection |
-| `intel.source.lattice-sequence` | Lattice operational-sequence analysis |
-| `intel.source.partner-liaison` | Partner liaison reporting |
+| `intel.source.routine-opening` | Channel watch |
+| `intel.source.routine-maritime` | Shipping patrols |
+| `intel.source.routine-logistics` | Regional supply reports |
+| `intel.source.routine-disposition` | Routine patrol sightings |
+| `intel.source.visible-pattern` | Channel activity reports |
+| `intel.source.reroute-monitoring` | Monitoring after the shipping reroute |
+| `intel.source.focused-staging` | Focused watch on the staging area |
+| `intel.source.lattice-landing` | Lattice report on landing forces |
+| `intel.source.lattice-auxiliary` | Lattice report on vessel orders |
+| `intel.source.lattice-sequence` | Lattice review of recent operations |
+| `intel.source.partner-liaison` | Partner liaison report |
 
 # 10. Limitation copy
 
 | Ref | Exact copy |
 | --- | --- |
-| `intel.limit.pressure-ambiguous` | Visible pressure is compatible with coercion, testing, or cover for preparation. |
-| `intel.limit.surface-only` | Surface activity does not show what may be happening at staging areas. |
-| `intel.limit.logistics-indirect` | Logistics activity alone does not identify an executable seizure force. |
-| `intel.limit.routine-coverage` | Routine coverage is incomplete and may miss movement outside observed sectors. |
-| `intel.limit.pattern-ambiguous` | A change in visible pressure can mean deterrence, concealment, consolidation, or continued coercion. |
-| `intel.limit.reroute-tasking-only` | The reroute monitoring characterises the pressure vessels; it does not observe the seizure force directly. |
-| `intel.limit.focused-positive-intent` | The movement is actionable now, but the report does not settle Ravellan’s wider intent. |
-| `intel.limit.focused-positive-warning` | Without a refreshed physical look, this warning will be too old to support a clean C6 reaction. |
-| `intel.limit.focused-negative-currency` | This negative observation is time-sensitive; preparation may begin after the collection window. |
-| `intel.limit.landing-positive-timing` | Concentration strongly supports preparation but does not reveal the exact execution time. |
-| `intel.limit.landing-negative-pivot` | No concentration now does not rule out a later pivot. |
-| `intel.limit.auxiliary-current-tasking` | This diagnoses the current tasking chain, not every future Ravellan option. |
-| `intel.limit.auxiliary-mixed` | Available tasking links do not distinguish coercion from broader preparation. |
-| `intel.limit.sequence-window` | A sustained operational sequence supports preparation but gives no direct execution warning. |
-| `intel.limit.sequence-single` | One preparation milestone does not establish a sustained sequence. |
-| `intel.limit.sequence-negative` | Recent pressure without a new milestone does not prove earlier preparation is absent. |
-| `intel.limit.sequence-partial` | The recent operational sequence is incomplete or mixed. |
-| `intel.limit.liaison-narrow` | Partner reporting is narrower and is not independently diagnostic. |
-| `intel.limit.liaison-unclear` | Partner reporting does not resolve the tasking chain. |
+| `intel.limit.pressure-ambiguous` | Ravellan could be trying to intimidate us, testing us or covering preparations. |
+| `intel.limit.surface-only` | Patrols can see the channel. They cannot see where forces might be gathering. |
+| `intel.limit.logistics-indirect` | Extra supplies alone cannot tell us if a force is ready to take Beacon. |
+| `intel.limit.routine-coverage` | Our patrols can miss movements outside the areas they cover. |
+| `intel.limit.pattern-ambiguous` | Ravellan might be backing off, hiding a move, regrouping or keeping up pressure elsewhere. |
+| `intel.limit.reroute-tasking-only` | This watch covers the vessels harassing ships. It cannot tell us where the landing forces are. |
+| `intel.limit.focused-positive-intent` | Seeing forces gather leaves Ravellan’s wider purpose unclear. |
+| `intel.limit.focused-positive-warning` | This sighting gives us direct warning only through turn 5. |
+| `intel.limit.focused-negative-currency` | Preparations could start after the watch ends. |
+| `intel.limit.landing-positive-timing` | The gathering forces point strongly to preparations. The timing is still unclear. |
+| `intel.limit.landing-negative-pivot` | The forces could still gather later. |
+| `intel.limit.auxiliary-current-tasking` | These orders tell us what the vessels are doing now. Ravellan could change course. |
+| `intel.limit.auxiliary-mixed` | The orders could fit either intimidation or preparations for a seizure. |
+| `intel.limit.sequence-window` | The pattern points to preparations. It gives no direct warning of an imminent move. |
+| `intel.limit.sequence-single` | One step alone cannot establish a pattern. |
+| `intel.limit.sequence-negative` | Earlier preparations may still stand even if we see no new ones. |
+| `intel.limit.sequence-partial` | There are gaps in our account of recent operations. |
+| `intel.limit.liaison-narrow` | The partner sees only part of the activity. We need a second report to confirm it. |
+| `intel.limit.liaison-unclear` | The partner could not trace the orders back to their source. |
 
 `focused-staging-buildup` carries both focused-positive limitation refs: one about intent and one about warning currency. The definition schema may use a non-empty ordered `limitationRefs` array rather than one scalar field.
 
@@ -278,25 +278,25 @@ Replacement is persistent. Older evidence never resurrects after the replacement
 
 | Definition | Summary ref | Exact copy |
 | --- | --- | --- |
-| `opening-pressure-ambiguous` | `intel.evidence.opening-pressure` | Ravellan has increased ambiguous maritime pressure around Beacon Channel. |
-| `shipping-probe-ambiguous` | `intel.evidence.shipping-pressure` | Pressure vessels continue to shadow and interfere with commercial traffic. |
-| `staging-logistics-anomaly` | `intel.evidence.logistics-anomaly` | Logistics activity near known staging areas is above the routine baseline. |
-| `combat-elements-dispersed` | `intel.evidence.combat-dispersed` | Within routine coverage, the major combat elements expected for a rapid seizure still appear dispersed. |
-| `cycle4-pressure-pattern-ambiguous` | `intel.evidence.pressure-pattern` | Ravellan’s visible pressure pattern has changed, but the change does not establish why. |
-| `reroute-auxiliary-coercive` | `intel.evidence.reroute-coercive` | Monitoring created by the reroute points to a coercive tasking pattern among the pressure vessels. |
-| `reroute-auxiliary-unclear` | `intel.evidence.reroute-unclear` | Monitoring created by the reroute does not resolve how the pressure vessels are being tasked. |
-| `focused-staging-buildup` | `intel.evidence.focused-buildup` | Focused collection shows movement consistent with a seizure force concentrating near staging areas. |
-| `focused-staging-empty` | `intel.evidence.focused-empty` | Focused collection does not find the force concentration needed for a rapid seizure. |
-| `lattice-landing-concentration` | `intel.evidence.lattice-landing-concentration` | Lattice confirms that landing elements associated with prior seizure exercises are concentrating. |
-| `lattice-landing-dispersed` | `intel.evidence.lattice-landing-dispersed` | Lattice finds the required landing-force package still dispersed. |
-| `lattice-auxiliary-coercive` | `intel.evidence.lattice-auxiliary-coercive` | Lattice links the pressure vessels to a coercive tasking chain while finding no corresponding seizure preparation. |
-| `lattice-auxiliary-mixed` | `intel.evidence.lattice-auxiliary-mixed` | Lattice finds a mixed tasking picture that does not distinguish coercion from preparation. |
-| `lattice-sync-preparation-sequence` | `intel.evidence.lattice-sequence-preparation` | Lattice identifies two successive preparation milestones forming a sustained operational sequence. |
-| `lattice-sync-preparation-signal` | `intel.evidence.lattice-sequence-signal` | Lattice identifies one preparation milestone inside an otherwise mixed recent sequence. |
-| `lattice-sync-coercive-sequence` | `intel.evidence.lattice-sequence-coercive` | Recent activity sustains pressure without adding a new preparation milestone. |
-| `lattice-sync-partial` | `intel.evidence.lattice-sequence-partial` | The recent operational sequence is too partial or mixed to support either explanation. |
-| `liaison-auxiliary-coercive-links` | `intel.evidence.liaison-coercive` | Partner reporting points to coercive tasking among the pressure vessels. |
-| `liaison-auxiliary-unclear` | `intel.evidence.liaison-unclear` | Partner reporting does not resolve how the pressure vessels are being tasked. |
+| `opening-pressure-ambiguous` | `intel.evidence.opening-pressure` | Ravellan is stepping up pressure on ships in Beacon Channel. |
+| `shipping-probe-ambiguous` | `intel.evidence.shipping-pressure` | Ravellan’s vessels continue to follow and obstruct merchant ships. |
+| `staging-logistics-anomaly` | `intel.evidence.logistics-anomaly` | More supplies than usual are moving near the staging areas. |
+| `combat-elements-dispersed` | `intel.evidence.combat-dispersed` | Our patrols see the main units needed for a quick seizure still spread apart. |
+| `cycle4-pressure-pattern-ambiguous` | `intel.evidence.pressure-pattern` | Ravellan has changed how it pressures ships. The reason is unclear. |
+| `reroute-auxiliary-coercive` | `intel.evidence.reroute-coercive` | After the reroute, we found signs that the vessels have orders to intimidate shipping. |
+| `reroute-auxiliary-unclear` | `intel.evidence.reroute-unclear` | After the reroute, we still cannot tell what orders the vessels received. |
+| `focused-staging-buildup` | `intel.evidence.focused-buildup` | The closer watch found forces gathering near the staging areas. They could be preparing to seize Beacon. |
+| `focused-staging-empty` | `intel.evidence.focused-empty` | The closer watch found no force gathering for a quick seizure. |
+| `lattice-landing-concentration` | `intel.evidence.lattice-landing-concentration` | Lattice confirms that units from earlier landing exercises are gathering. |
+| `lattice-landing-dispersed` | `intel.evidence.lattice-landing-dispersed` | Lattice finds the landing forces still spread apart. |
+| `lattice-auxiliary-coercive` | `intel.evidence.lattice-auxiliary-coercive` | Lattice traced the vessels’ orders to an effort to intimidate shipping. It found no matching preparations to seize Beacon. |
+| `lattice-auxiliary-mixed` | `intel.evidence.lattice-auxiliary-mixed` | Lattice found conflicting orders. They could point to intimidation or to preparations for a seizure. |
+| `lattice-sync-preparation-sequence` | `intel.evidence.lattice-sequence-preparation` | Lattice identified two steps in a row toward a seizure. |
+| `lattice-sync-preparation-signal` | `intel.evidence.lattice-sequence-signal` | Lattice found one sign of preparation among otherwise mixed reports. |
+| `lattice-sync-coercive-sequence` | `intel.evidence.lattice-sequence-coercive` | Ravellan kept up the pressure on shipping. Lattice found no new step toward a seizure. |
+| `lattice-sync-partial` | `intel.evidence.lattice-sequence-partial` | Lattice could not piece together enough recent activity to tell which explanation fits. |
+| `liaison-auxiliary-coercive-links` | `intel.evidence.liaison-coercive` | The partner reports signs that the vessels have orders to intimidate shipping. |
+| `liaison-auxiliary-unclear` | `intel.evidence.liaison-unclear` | The partner could not establish what the vessels were ordered to do. |
 
 # 12. Definition → source/limitation refs
 
@@ -325,26 +325,26 @@ Replacement is persistent. Older evidence never resurrects after the replacement
 
 | Assessment | Ref | Exact copy |
 | --- | --- | --- |
-| unclear/weak | `intel.judgement.unclear-weak` | We do not have enough to tell whether the pressure is the operation or cover for one. |
-| unclear/conflicted | `intel.judgement.unclear-conflicted` | The reporting points in both directions. I cannot responsibly call Ravellan’s intent. |
-| preparation/weak | `intel.judgement.preparation-weak` | My read is that Ravellan is preparing a real move, but the wider picture remains thin or contested. |
-| preparation/coherent | `intel.judgement.preparation-coherent` | This now looks like real preparation. The reporting is starting to hold together. |
-| coercion/weak | `intel.judgement.coercion-weak` | My read is that the pressure itself is the operation, but that remains a thin or contested judgement. |
-| coercion/coherent | `intel.judgement.coercion-coherent` | This increasingly looks like coercion rather than cover for an immediate seizure. |
+| unclear/weak | `intel.judgement.unclear-weak` | We can’t tell whether Ravellan is trying to scare us or preparing to take Beacon. |
+| unclear/conflicted | `intel.judgement.unclear-conflicted` | The reports conflict. Either explanation could still be right. |
+| preparation/weak | `intel.judgement.preparation-weak` | Ravellan may be preparing to take Beacon. The evidence is still uncertain. |
+| preparation/coherent | `intel.judgement.preparation-coherent` | The evidence points to real preparations to seize Beacon. |
+| coercion/weak | `intel.judgement.coercion-weak` | Ravellan may just be trying to force a reaction. The evidence is still uncertain. |
+| coercion/coherent | `intel.judgement.coercion-coherent` | The evidence points to an attempt to intimidate us. |
 
 # 14. Warning/public-claim copy
 
 | Ref | Exact copy |
 | --- | --- |
-| `intel.warning.usable` | We have current physical movement worth acting on. |
-| `intel.warning.none-late` | We do not have current direct warning of execution. |
-| `intel.warning.gained` | New reporting gives us direct warning worth acting on. |
-| `intel.warning.refreshed` | A newer physical observation refreshes the warning picture. |
-| `intel.warning.lost-stale` | The earlier physical warning is now too old to support a clean reaction. |
-| `intel.warning.lost-superseded` | A newer observation no longer supports the earlier direct warning. |
-| `intel.warning.lost-mixed` | New reporting and the age of the earlier warning leave us without a current direct warning. |
-| `intel.public-claim.preparation` | We can substantiate a seizure-preparation case. |
-| `intel.public-claim.coercion` | We can substantiate a coercive or deceptive pressure case. |
+| `intel.warning.usable` | We have direct warning of a possible move on Beacon. |
+| `intel.warning.none-late` | We have no current direct warning of a move on Beacon. |
+| `intel.warning.gained` | A new sighting gives us time to react. |
+| `intel.warning.refreshed` | A fresh sighting extends our warning through the final confrontation. |
+| `intel.warning.lost-stale` | The earlier sighting still informs our assessment, but it is too old to give direct warning now. |
+| `intel.warning.lost-superseded` | A newer sighting cancels our earlier warning. |
+| `intel.warning.lost-mixed` | The earlier sighting is too old to rely on, and the latest reports give us no fresh warning. |
+| `intel.public-claim.preparation` | We can show that Ravellan is preparing to seize Beacon. |
+| `intel.public-claim.coercion` | We can show that Ravellan is using pressure to intimidate or mislead us. |
 
 At C5/C6 exactly one of `intel.warning.usable` or `intel.warning.none-late` is shown.
 
@@ -354,21 +354,21 @@ Each row has one key-gap ref/copy and one watch-for ref/copy.
 
 | Basis pattern | Warning | Gap ref — exact copy | Watch ref — exact copy |
 | --- | --- | --- | --- |
-| `no-direction` | none | `intel.gap.no-direction` — We cannot connect the visible pressure to a real force package. | `intel.watch.no-direction` — Watch for physical concentration or military tasking. |
-| `indicator-preparation` | none | `intel.gap.indicator-preparation-none` — Suggestive activity has not yet formed an executable preparation picture. | `intel.watch.indicator-preparation-none` — Watch for direct concentration or a sustained preparation sequence. |
-| `indicator-preparation` | usable | `intel.gap.indicator-preparation-warning` — We can act on the movement, but one physical indicator does not settle the wider campaign. | `intel.watch.indicator-preparation-warning` — Watch for sequence or tasking corroboration and movement toward execution. |
-| `indicator-coercion` | none | `intel.gap.indicator-coercion` — We do not know how quickly the pressure could pivot into real preparation. | `intel.watch.indicator-coercion` — Watch for force concentration or preparation milestones. |
-| `indicator-conflict` | none | `intel.gap.indicator-conflict-none` — The suggestive reports point in opposite directions. | `intel.watch.indicator-conflict-none` — Watch for an independent observation that discriminates between them. |
-| `indicator-conflict` | usable | `intel.gap.indicator-conflict-warning` — The movement is actionable, but another indicator still supports coercion. | `intel.watch.indicator-conflict-warning` — Watch for preparation sequence corroboration or clearer coercive tasking. |
-| `diagnostic-preparation-clear` | none | `intel.gap.diagnostic-preparation-clear-none` — The preparation judgement is strong, but we still lack current execution warning. | `intel.watch.diagnostic-preparation-clear-none` — Watch for current landing-force movement toward execution. |
-| `diagnostic-preparation-clear` | usable | `intel.gap.diagnostic-preparation-clear-warning` — The remaining uncertainty is when Ravellan will cross into execution. | `intel.watch.diagnostic-preparation-clear-warning` — Watch for movement from staging into execution. |
-| `diagnostic-preparation-qualified` | none | `intel.gap.diagnostic-preparation-qualified-none` — Strong preparation evidence remains qualified by a surviving coercion indicator and no current direct warning. | `intel.watch.diagnostic-preparation-qualified-none` — Watch for a fresh physical sign or evidence that resolves the coercive indicator. |
-| `diagnostic-preparation-qualified` | usable | `intel.gap.diagnostic-preparation-qualified-warning` — Direct warning exists, but a surviving coercion indicator still qualifies the wider preparation judgement. | `intel.watch.diagnostic-preparation-qualified-warning` — Watch whether the movement enters execution or the pressure remains separately coercive. |
-| `diagnostic-coercion-clear` | none | `intel.gap.diagnostic-coercion-clear` — We need to know whether the coercive campaign is changing character. | `intel.watch.diagnostic-coercion-clear` — Watch for new preparation signposts or physical concentration. |
-| `diagnostic-coercion-qualified` | none | `intel.gap.diagnostic-coercion-qualified-none` — Strong coercion evidence remains qualified by a preparation indicator. | `intel.watch.diagnostic-coercion-qualified-none` — Watch whether the physical indicator develops into an executable force package. |
-| `diagnostic-coercion-qualified` | usable | `intel.gap.diagnostic-coercion-qualified-warning` — Coercion remains the best wider judgement, but the physical warning is still actionable. | `intel.watch.diagnostic-coercion-qualified-warning` — Watch for movement into execution while testing whether the pressure chain remains coercive. |
-| `diagnostic-conflict` | none | `intel.gap.diagnostic-conflict-none` — Strong evidence supports both explanations; we lack the decisive discriminator. | `intel.watch.diagnostic-conflict-none` — Watch for a fresh observation that invalidates one diagnostic line. |
-| `diagnostic-conflict` | usable | `intel.gap.diagnostic-conflict-warning` — Strong evidence supports both explanations, but the physical warning still requires action. | `intel.watch.diagnostic-conflict-warning` — Watch for execution while seeking the discriminator between the two strong cases. |
+| `no-direction` | none | `intel.gap.no-direction` — We haven’t linked the harassment to a force capable of seizing Beacon. | `intel.watch.no-direction` — Watch for forces gathering or new orders to the vessels. |
+| `indicator-preparation` | none | `intel.gap.indicator-preparation-none` — We’ve seen signs of preparation. We don’t yet know if Ravellan could act. | `intel.watch.indicator-preparation-none` — Watch for forces gathering or several preparations in a row. |
+| `indicator-preparation` | usable | `intel.gap.indicator-preparation-warning` — One sighting gives us time to react, but it leaves Ravellan’s wider aim unclear. | `intel.watch.indicator-preparation-warning` — Watch for further movements or orders that confirm a pattern. |
+| `indicator-coercion` | none | `intel.gap.indicator-coercion` — We don’t know how quickly intimidation could turn into preparations for a seizure. | `intel.watch.indicator-coercion` — Watch for forces gathering or new steps toward a seizure. |
+| `indicator-conflict` | none | `intel.gap.indicator-conflict-none` — One report suggests preparations. Another suggests intimidation. | `intel.watch.indicator-conflict-none` — Look for an independent report that could settle the question. |
+| `indicator-conflict` | usable | `intel.gap.indicator-conflict-warning` — The movement gives us time to react. Another report still points to intimidation. | `intel.watch.indicator-conflict-warning` — Look for a series of preparations or clearer orders to intimidate shipping. |
+| `diagnostic-preparation-clear` | none | `intel.gap.diagnostic-preparation-clear-none` — We have strong evidence of preparations. We still can’t tell if a move is imminent. | `intel.watch.diagnostic-preparation-clear-none` — Watch for fresh movement by the landing forces. |
+| `diagnostic-preparation-clear` | usable | `intel.gap.diagnostic-preparation-clear-warning` — The biggest uncertainty is when Ravellan will act. | `intel.watch.diagnostic-preparation-clear-warning` — Watch for forces leaving the staging areas. |
+| `diagnostic-preparation-qualified` | none | `intel.gap.diagnostic-preparation-qualified-none` — One report still suggests intimidation. We’ve seen no immediate move on Beacon. | `intel.watch.diagnostic-preparation-qualified-none` — Look for a fresh sighting or evidence that explains the conflicting report. |
+| `diagnostic-preparation-qualified` | usable | `intel.gap.diagnostic-preparation-qualified-warning` — Despite the sighting, one report still suggests intimidation. | `intel.watch.diagnostic-preparation-qualified-warning` — Watch whether the forces move on or the harassment continues on its own. |
+| `diagnostic-coercion-clear` | none | `intel.gap.diagnostic-coercion-clear` — We need to know if Ravellan’s efforts to intimidate us are changing. | `intel.watch.diagnostic-coercion-clear` — Watch for new preparations or forces gathering. |
+| `diagnostic-coercion-qualified` | none | `intel.gap.diagnostic-coercion-qualified-none` — One report still suggests preparations for a seizure. | `intel.watch.diagnostic-coercion-qualified-none` — Watch whether the forces we’ve seen come together. |
+| `diagnostic-coercion-qualified` | usable | `intel.gap.diagnostic-coercion-qualified-warning` — The sighting matters even if intimidation remains the likeliest aim. | `intel.watch.diagnostic-coercion-qualified-warning` — Watch whether the forces move on and whether the vessels keep the same orders. |
+| `diagnostic-conflict` | none | `intel.gap.diagnostic-conflict-none` — We have strong evidence for both explanations and no way to choose between them. | `intel.watch.diagnostic-conflict-none` — Look for a fresh report that rules out one explanation. |
+| `diagnostic-conflict` | usable | `intel.gap.diagnostic-conflict-warning` — Both explanations have strong support. The sighting still gives us time to react. | `intel.watch.diagnostic-conflict-warning` — Watch for a move on Beacon and any report that settles the dispute. |
 
 All 15 mappings are required even though canonical producers currently reach 11.
 
@@ -378,25 +378,25 @@ Assessment-change refs:
 
 | Kind | Ref | Exact copy |
 | --- | --- | --- |
-| initial | `intel.change.initial` | This is the opening assessment. |
-| unchanged | `intel.change.unchanged` | The main judgement is unchanged. |
-| narrowed | `intel.change.narrowed` | The picture has narrowed toward one explanation. |
-| strengthened | `intel.change.strengthened` | The current judgement has strengthened. |
-| weakened | `intel.change.weakened` | The current judgement is less secure than it was. |
-| conflicted | `intel.change.conflicted` | The reporting is now in conflict. |
-| cleared-conflict | `intel.change.cleared-conflict` | The previous conflict has cleared, but the picture remains thin. |
-| reopened | `intel.change.reopened` | The previous directional judgement is no longer supportable. |
-| reversed | `intel.change.reversed` | The best current judgement has reversed. |
+| initial | `intel.change.initial` | This is our opening assessment. |
+| unchanged | `intel.change.unchanged` | Our judgement still stands. |
+| narrowed | `intel.change.narrowed` | One explanation now looks more likely. |
+| strengthened | `intel.change.strengthened` | We’re more confident in our assessment. |
+| weakened | `intel.change.weakened` | We’re less confident than before. |
+| conflicted | `intel.change.conflicted` | The reports now conflict. |
+| cleared-conflict | `intel.change.cleared-conflict` | The reports no longer conflict, but we still know too little. |
+| reopened | `intel.change.reopened` | The reports no longer support our earlier conclusion. |
+| reversed | `intel.change.reversed` | We now favour the opposite explanation. |
 
 Evidence-cause refs:
 
 | Cause | Ref | Exact copy |
 | --- | --- | --- |
-| none | `intel.change-cause.none` | No material evidence change drove this update. |
-| new-evidence | `intel.change-cause.new-evidence` | New reporting changed the picture. |
-| staleness | `intel.change-cause.staleness` | Earlier reporting is now too old for the same operational use. |
-| supersession | `intel.change-cause.supersession` | A newer observation replaced an older answer to the same question. |
-| mixed | `intel.change-cause.mixed` | New reporting and the age or replacement of earlier reporting changed the picture. |
+| none | `intel.change-cause.none` | The evidence behind this assessment is unchanged. |
+| new-evidence | `intel.change-cause.new-evidence` | We received new information. |
+| staleness | `intel.change-cause.staleness` | Earlier reports are now too old to rely on. |
+| supersession | `intel.change-cause.supersession` | A newer report replaced an earlier answer to the same question. |
+| mixed | `intel.change-cause.mixed` | Some earlier reports have expired or been replaced. We received new information. |
 
 Normal presentation may suppress initial/unchanged/none when they add no decision value. It may not suppress warning acquisition/loss, an actionable public-case change, or a player-tasked result merely because the assessment sentence stayed unchanged.
 

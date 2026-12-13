@@ -13,7 +13,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canonicalV2Json } from "@brass-ledger/shared";
+import { canonicalV2Json, v2CurrentRulesetVersion, v2HqPublicCaseBasisSchema } from "@brass-ledger/shared";
 import type { V2HqEvidence, V2HqEvidenceOrigin, V2ResolvedEvidenceDef } from "./v2-hq-belief-core";
 import {
   computeSupersession,
@@ -23,13 +23,12 @@ import {
   reducePublicCase,
   reduceHqBelief,
   notReadyOutput,
-  computeDelta,
   type V2PreviousSnapshotState,
 } from "./v2-hq-belief-core";
 import {
   produceOrdinaryEvidence,
-  produceRerouteEvidence,
-  produceFocusedStagingEvidence,
+  rerouteEvidenceId,
+  focusedStagingEvidenceId,
   combineOccurrences,
 } from "./v2-hq-belief";
 import { v2EvidenceDefinitionMap, kestrelHqBeliefModelV1, kestrelHqBeliefModelDigest } from "@brass-ledger/content";
@@ -226,6 +225,90 @@ test("#100 public-case: coercion direction works symmetrically", () => {
   assert.equal(result.state, "tentative");
 });
 
+test("23D current contrary indicators block public use without erasing the internal estimate", () => {
+  const landing = makeOccurrence("lattice-landing-concentration", 5, "landing");
+  const sequence = makeOccurrence("lattice-sync-preparation-signal", 6, "sequence");
+  const contrary = makeOccurrence("reroute-auxiliary-coercive", 3, "reroute");
+  const pair = [landing, sequence];
+  assert.equal(reduceAssessment([...pair, contrary], defs).assessment.direction, "preparation");
+  assert.equal(reducePublicCase(pair, [...pair, contrary]).state, "tentative");
+  assert.equal(reducePublicCase(pair, pair).state, "credible-source-sensitive");
+
+  const empty = makeOccurrence("focused-staging-empty", 4, "empty");
+  // Stale for assessment on turn 6 but still current for the public case.
+  for (const candidates of [[sequence, empty], [empty, sequence]]) {
+    assert.deepEqual(reducePublicCase(candidates, [sequence]), {
+      state: "tentative", direction: null, blocker: "competing-public-cases", supportingInstanceIds: ["sequence", "empty"],
+      supportingCorroborationGroupIds: ["operational-sequence", "physical-staging"],
+    });
+  }
+  const auxiliary = makeOccurrence("lattice-auxiliary-coercive", 5, "aux");
+  const anomaly = makeOccurrence("staging-logistics-anomaly", 3, "anomaly");
+  assert.equal(reducePublicCase([auxiliary, empty], [anomaly]).state, "tentative");
+  assert.equal(reducePublicCase([auxiliary, empty], []).state, "credible-source-sensitive");
+});
+
+test("23D public supports rank diagnostic first then newest, selecting a different corroboration group", () => {
+  const older = makeOccurrence("lattice-sync-preparation-sequence", 5, "old");
+  const newer = makeOccurrence("lattice-landing-concentration", 6, "new");
+  const sameGroup = makeOccurrence("focused-staging-buildup", 4, "focused");
+  const otherGroup = makeOccurrence("lattice-sync-preparation-signal", 6, "signal");
+  for (const candidates of [[older, newer], [newer, older]]) {
+    assert.deepEqual(reducePublicCase(candidates, []).supportingInstanceIds, ["new", "old"]);
+  }
+  assert.deepEqual(reducePublicCase([sameGroup, newer], []).supportingInstanceIds, ["new"]);
+  assert.deepEqual(reducePublicCase([otherGroup, sameGroup], []).supportingInstanceIds, ["signal", "focused"]);
+  assert.deepEqual(reducePublicCase([otherGroup, older, sameGroup], []).supportingInstanceIds, ["old", "focused"]);
+
+  const rival = makeOccurrence("lattice-auxiliary-coercive", 5, "rival");
+  assert.deepEqual(reducePublicCase([rival, sameGroup, newer], []), {
+    state: "tentative", direction: null, blocker: "competing-public-cases", supportingInstanceIds: ["new", "rival"],
+    supportingCorroborationGroupIds: ["physical-staging", "auxiliary-tasking"],
+  });
+});
+
+test("23D tentative blockers take precedence over missing diagnostics and missing corroboration", () => {
+  const landing = makeOccurrence("lattice-landing-concentration", 5, "landing");
+  const staging = makeOccurrence("focused-staging-buildup", 4, "staging");
+  const signal = makeOccurrence("lattice-sync-preparation-signal", 6, "signal");
+  const opposing = makeOccurrence("reroute-auxiliary-coercive", 3, "opposing");
+  const rival = makeOccurrence("focused-staging-empty", 4, "empty");
+  for (const [eligible, assessed, blocker, selected] of [
+    [[staging], [], "no-diagnostic-basis", ["staging"]],
+    [[staging, signal], [], "no-diagnostic-basis", ["signal", "staging"]],
+    [[landing, staging], [], "no-independent-corroboration", ["landing"]],
+    [[landing], [opposing], "contrary-current-evidence", ["landing"]],
+    [[staging], [opposing], "contrary-current-evidence", ["staging"]],
+    [[landing, signal, opposing], [], "contrary-current-evidence", ["landing", "signal"]],
+    [[staging, rival], [opposing], "competing-public-cases", ["staging", "empty"]],
+  ] as const) {
+    const basis = reducePublicCase(eligible, assessed);
+    assert.equal(basis.state, "tentative");
+    assert.equal(basis.blocker, blocker);
+    assert.equal(basis.direction, blocker === "competing-public-cases" ? null : "preparation");
+    assert.deepEqual(basis.supportingInstanceIds, selected);
+    assert.deepEqual(v2HqPublicCaseBasisSchema.parse(basis), basis);
+  }
+});
+
+test("23D the short brief shows the newest ambiguous report and ranks a distinct second question", () => {
+  const opening = makeOccurrence("opening-pressure-ambiguous", 1, "first");
+  const shipping = makeOccurrence("shipping-probe-ambiguous", 2, "second");
+  const short = reduceHqBelief([shipping, opening], defs, 2, null);
+  assert.equal(short.kind, "ready");
+  assert.deepEqual(short.snapshot.brief.basisEvidence.map((entry) => entry.definitionId), ["shipping-probe-ambiguous"]);
+  const auxiliary = makeOccurrence("lattice-auxiliary-coercive", 5, "diagnostic");
+  const empty = makeOccurrence("focused-staging-empty", 4, "aaaa");
+  const sequence = makeOccurrence("lattice-sync-coercive-sequence", 5, "zzzz");
+  for (const evidence of [[auxiliary, empty, sequence], [sequence, auxiliary, empty]]) {
+    const result = reduceHqBelief(evidence, defs, 5, null);
+    assert.equal(result.kind, "ready");
+    assert.deepEqual(result.snapshot.brief.basisEvidence.map((entry) => entry.definitionId), [
+      "lattice-auxiliary-coercive", "lattice-sync-coercive-sequence",
+    ]);
+  }
+});
+
 // ─── Supersession tests ─────────────────────────────────────────────
 
 test("#100 supersession: explicit supersedes marks target as superseded", () => {
@@ -301,28 +384,13 @@ test("#100 ordinary evidence producer: C3 produces mandatory conflicting bundle"
   assert.deepEqual(ids, ["combat-elements-dispersed", "staging-logistics-anomaly"]);
 });
 
-test("#100 reroute producer: no preparation + probe → coercive", () => {
-  const result = produceRerouteEvidence("none", "probe_shipping", defs, TEST_DIGEST);
-  assert.equal(result.length, 1);
-  assert.equal(result[0]!.definitionId, "reroute-auxiliary-coercive");
-});
-
-test("#100 reroute producer: preparation + probe → unclear", () => {
-  const result = produceRerouteEvidence("developing", "probe_shipping", defs, TEST_DIGEST);
-  assert.equal(result.length, 1);
-  assert.equal(result[0]!.definitionId, "reroute-auxiliary-unclear");
-});
-
-test("#100 focused staging: developing → buildup", () => {
-  const result = produceFocusedStagingEvidence("developing", defs, TEST_DIGEST);
-  assert.equal(result.length, 1);
-  assert.equal(result[0]!.definitionId, "focused-staging-buildup");
-});
-
-test("#100 focused staging: none → empty", () => {
-  const result = produceFocusedStagingEvidence("none", defs, TEST_DIGEST);
-  assert.equal(result.length, 1);
-  assert.equal(result[0]!.definitionId, "focused-staging-empty");
+test("#100 directed evidence mappings distinguish the authorised observation facts", () => {
+  assert.equal(rerouteEvidenceId("none", "probe_shipping"), "reroute-auxiliary-coercive");
+  assert.equal(rerouteEvidenceId("none", "seed_deception"), "reroute-auxiliary-coercive");
+  assert.equal(rerouteEvidenceId("developing", "probe_shipping"), "reroute-auxiliary-unclear");
+  assert.equal(rerouteEvidenceId("ready", "prepare_beacon_seizure"), "reroute-auxiliary-unclear");
+  assert.equal(focusedStagingEvidenceId("developing"), "focused-staging-buildup");
+  assert.equal(focusedStagingEvidenceId("none"), "focused-staging-empty");
 });
 
 // ─── Basis pattern tests ────────────────────────────────────────────
@@ -417,6 +485,8 @@ test("#100 delta: assessment change detection", () => {
     warning: { state: "none", basisEvidenceInstanceId: null },
     publicCaseBasis: { state: "none", direction: null, supportingInstanceIds: [], supportingCorroborationGroupIds: [] },
     currentInstanceIds: new Set(),
+    warningCurrentInstanceIds: new Set(),
+    publicCaseCurrentInstanceIds: new Set(),
     supersededIds: new Set(),
   };
   const output = reduceHqBelief([prep], defs, 3, prevSnapshot);
@@ -427,6 +497,51 @@ test("#100 delta: assessment change detection", () => {
     );
   } else {
     assert.fail("Expected ready output");
+  }
+});
+
+test("a replacement alone is a supersession, not a mixed or stale warning update", () => {
+  const focused = makeOccurrence("focused-staging-buildup", 4, "focused");
+  const landing = makeOccurrence("lattice-landing-concentration", 5, "landing");
+  const previous = reduceHqBelief([focused], defs, 4, null);
+  assert.ok(previous.kind === "ready");
+  const currentIds = new Set([focused.instanceId]);
+  const next = reduceHqBelief([focused, landing], defs, 5, {
+    ...previous.snapshot,
+    currentInstanceIds: currentIds,
+    warningCurrentInstanceIds: currentIds,
+    publicCaseCurrentInstanceIds: currentIds,
+    supersededIds: new Set(),
+  });
+  assert.ok(next.kind === "ready");
+  assert.equal(next.snapshot.delta.updateCause, "supersession");
+  assert.equal(next.snapshot.delta.warningChange, "refreshed");
+  assert.deepEqual(next.snapshot.delta.staleForWarningInstanceIds, []);
+});
+
+test("basis changes track the chosen contrary report and ignore unselected observations", () => {
+  const primary = makeOccurrence("lattice-sync-preparation-sequence", 5, "primary");
+  const contrary = makeOccurrence("reroute-auxiliary-coercive", 3, "old");
+  const replacement = makeOccurrence("lattice-landing-dispersed", 6, "new");
+  const ambiguous = makeOccurrence("lattice-auxiliary-mixed", 6, "unselected");
+  for (const rotate of [true, false]) {
+    const reports = rotate ? [primary, contrary] : [primary];
+    const previous = reduceHqBelief(reports, defs, 5, null);
+    assert.ok(previous.kind === "ready");
+    const next = reduceHqBelief([rotate ? replacement : ambiguous, ...reports], defs, 6, {
+      ...previous.snapshot,
+      currentInstanceIds: new Set(reports.map(({ instanceId }) => instanceId)),
+      warningCurrentInstanceIds: new Set(),
+      publicCaseCurrentInstanceIds: new Set([primary.instanceId]),
+      supersededIds: new Set(),
+    });
+    assert.ok(next.kind === "ready");
+    assert.deepEqual(next.snapshot.assessment, previous.snapshot.assessment);
+    assert.deepEqual(next.snapshot.brief.basisEvidence, previous.snapshot.brief.basisEvidence);
+    assert.deepEqual(next.snapshot.brief.contraryEvidence.map((item) => item.definitionId),
+      rotate ? [replacement.definitionId] : []);
+    assert.equal(next.snapshot.delta.assessmentBasisChange, rotate ? "changed" : "unchanged");
+    assert.equal(next.snapshot.delta.updateCause, rotate ? "mixed" : "none");
   }
 });
 
@@ -478,8 +593,9 @@ test("#100 hostile: canonical JSON stability", () => {
 });
 
 test("#100 hostile: R6 terminal action never enters intelligence", () => {
-  assert.equal(typeof produceRerouteEvidence, "function");
-  assert.equal(typeof produceFocusedStagingEvidence, "function");
+  for (const action of ["pause_consolidate", "attempt_seizure", "threshold_challenge", "abort_and_pressure"] as const) {
+    assert.throws(() => rerouteEvidenceId("none", action), /legal turn 2/);
+  }
 });
 
 // ─── Content model tests ────────────────────────────────────────────
@@ -519,7 +635,7 @@ test("#100 hostile: tampered session rejected by validateV2ReplayAndCreateContex
 
   const identity = {
     ruleset: "v2" as const,
-    rulesetVersion: "0.4.0-prototype" as const,
+    rulesetVersion: v2CurrentRulesetVersion,
     scenarioId: "test-scenario",
     contentVersion: "0.1.0",
     contentDigest: "0000000000000000000000000000000000000000000000000000000000000000",

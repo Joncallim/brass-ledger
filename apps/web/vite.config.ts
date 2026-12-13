@@ -15,8 +15,20 @@ function stripAssetCrossoriginPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+// The internal playtest uses the screen-study artwork. Keep it out of the
+// regular desktop distribution until human and asset review are complete.
+export default defineConfig(({ mode }) => ({
+  publicDir: mode === "desktop" ? false : "public",
   plugins: [react(), stripAssetCrossoriginPlugin()],
+  build: {
+    outDir: mode === "desktop" ? "dist/standard" : mode === "playtest" ? "dist/playtest" : "dist",
+    rolldownOptions: {
+      input: {
+        ...(mode === "playtest" ? {} : { main: path.resolve(__dirname, "index.html") }),
+        ...(mode === "desktop" ? {} : { kestrel: path.resolve(__dirname, "kestrel/index.html") }),
+      },
+    },
+  },
   resolve: {
     alias: {
       "@brass-ledger/shared": path.resolve(__dirname, "../../packages/shared/src/index.ts"),
@@ -31,4 +43,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

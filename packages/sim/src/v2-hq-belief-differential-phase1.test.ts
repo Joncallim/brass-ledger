@@ -231,24 +231,16 @@ export function refReduceWarning(hasUsablePrepEvidence: boolean): V2HqWarning {
   return { state: "none", basisEvidenceInstanceId: null };
 }
 
-/** Independent public-case reducer (simplified for #100-only evidence). */
+/** #100 alone can supply only one focused indicator and no eligible diagnostic. */
 export function refReducePublicCase(
-  sourceSensitiveCount: number,
-  distinctCorroborationGroups: number,
-  hasOppositeDirectionalDiagnostic: boolean,
+  focused: "preparation" | "coercion" | null,
+  hasOppositeEvidence: boolean,
 ): V2HqPublicCaseBasis {
-  if (sourceSensitiveCount >= 2 && distinctCorroborationGroups >= 2 && !hasOppositeDirectionalDiagnostic) {
-    return {
-      state: "credible-source-sensitive",
-      direction: "preparation",
-      supportingInstanceIds: ["ref-pub1", "ref-pub2"],
-      supportingCorroborationGroupIds: ["physical-staging", "operational-sequence"],
-    };
-  }
-  if (sourceSensitiveCount >= 1) {
+  if (focused !== null) {
     return {
       state: "tentative",
-      direction: "preparation",
+      direction: focused,
+      blocker: hasOppositeEvidence ? "contrary-current-evidence" : "no-diagnostic-basis",
       supportingInstanceIds: ["ref-pub1"],
       supportingCorroborationGroupIds: ["physical-staging"],
     };
@@ -777,7 +769,7 @@ test("PHASE1: public-case boundary (no leakage to player brief)", async () => {
 });
 
 test("PHASE1: produce #100-only evidence and verify counts", async () => {
-  const { produceOrdinaryEvidence, produceRerouteEvidence, produceFocusedStagingEvidence } = 
+  const { produceOrdinaryEvidence, rerouteEvidenceId, focusedStagingEvidenceId } =
     await import("./v2-hq-belief") as any;
   const { kestrelHqBeliefModelV1, kestrelHqBeliefModelDigest } = 
     await import("@brass-ledger/content") as any;
@@ -796,24 +788,18 @@ test("PHASE1: produce #100-only evidence and verify counts", async () => {
   assert.equal(produceOrdinaryEvidence(5, prodDefs, digest).length, 0);
   assert.equal(produceOrdinaryEvidence(6, prodDefs, digest).length, 0);
   
-  // Verify reroute evidence
-  const rc = produceRerouteEvidence("none", "probe_shipping", prodDefs, digest);
-  assert.equal(rc.length, 1);
-  assert.equal(rc[0].definitionId, "reroute-auxiliary-coercive");
-  
-  const ru = produceRerouteEvidence("developing", "probe_shipping", prodDefs, digest);
-  assert.equal(ru.length, 1);
-  assert.equal(ru[0].definitionId, "reroute-auxiliary-unclear");
-  
-  // Verify focused staging evidence
-  const fb = produceFocusedStagingEvidence("developing", prodDefs, digest);
-  assert.equal(fb.length, 1);
-  assert.equal(fb[0].definitionId, "focused-staging-buildup");
-  
-  const fe = produceFocusedStagingEvidence("none", prodDefs, digest);
-  assert.equal(fe.length, 1);
-  assert.equal(fe[0].definitionId, "focused-staging-empty");
-  
+  // Check the #100 directed selectors separately from verified ledger identity.
+  const directed = [
+    rerouteEvidenceId("none", "probe_shipping"),
+    rerouteEvidenceId("developing", "probe_shipping"),
+    focusedStagingEvidenceId("developing"),
+    focusedStagingEvidenceId("none"),
+  ];
+  assert.deepEqual(directed, [
+    "reroute-auxiliary-coercive", "reroute-auxiliary-unclear",
+    "focused-staging-buildup", "focused-staging-empty",
+  ]);
+
   // Verify 9 definitions dynamically produced by #100
   const producedDefIds = new Set<string>();
   for (let c = 1; c <= 4; c++) {
@@ -821,11 +807,11 @@ test("PHASE1: produce #100-only evidence and verify counts", async () => {
       producedDefIds.add(occ.definitionId);
     }
   }
-  producedDefIds.add(produceRerouteEvidence("none", "probe_shipping", prodDefs, digest)[0].definitionId);
-  producedDefIds.add(produceRerouteEvidence("developing", "probe_shipping", prodDefs, digest)[0].definitionId);
-  producedDefIds.add(produceFocusedStagingEvidence("developing", prodDefs, digest)[0].definitionId);
-  producedDefIds.add(produceFocusedStagingEvidence("none", prodDefs, digest)[0].definitionId);
-  
+  for (const id of directed) {
+    assert.ok(prodDefs.has(id));
+    producedDefIds.add(id);
+  }
+
   assert.equal(producedDefIds.size, 9, "9 definitions dynamically produced by #100");
   console.log("PHASE1: 9/9 definitions produced by #100 producers");
 });

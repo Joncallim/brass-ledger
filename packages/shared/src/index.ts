@@ -2,6 +2,7 @@ import { z } from "zod";
 
 
 export * from "./v2.js";
+export * from "./kestrel-format.js";
 export * from "./canonical-json.js";
 
 export const directorateSchema = z.enum([

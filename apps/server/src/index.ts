@@ -1,3 +1,4 @@
+import { registerKestrel } from "./kestrel";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -11,6 +12,7 @@ import {
   createFileSystemSaveStore,
   migrateSessionPayload,
   resolveSaveDirWithMigration,
+  resolveDefaultSaveDir,
   InvalidSessionIdError,
   LockTimeoutError,
   RevisionMismatchError,
@@ -52,7 +54,8 @@ import {
 } from "@brass-ledger/shared";
 import { campaignStateHash, deriveDecisionMemos, ineligibleStaffNegotiations, previewTurn, resolveTurn, validateReplaySession, validateV2ReplayIntegrity, V2ReplayValidationError } from "@brass-ledger/sim";
 
-export const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
+const playtestOnly = process.env.BRASS_LEDGER_KESTREL_PLAYTEST === "1";
+export const app = Fastify({ logger: process.env.NODE_ENV === "test" ? false : playtestOnly ? { level: "warn" } : true });
 
 const explicitCorsOrigins = new Set(
   (process.env.CORS_ORIGINS ||
@@ -90,6 +93,9 @@ function resolveExistingPath(candidates: string[]) {
 }
 
 function resolveDataDir(): string {
+  // An extracted playtest may be anywhere on disk. Never search its parent
+  // folders for legacy saves or initiate a V1 migration from that launch.
+  if (playtestOnly) return resolveDefaultSaveDir();
   return resolveSaveDirWithMigration([
     path.resolve(moduleDir, "../saves"),
     path.resolve(moduleDir, "../../../../data/saves"),
@@ -101,8 +107,25 @@ const dataDir = resolveDataDir();
 const saveStore: SaveStore = createFileSystemSaveStore(dataDir);
 const webDistDir = process.env.BRASS_LEDGER_WEB_DIST_DIR
   ? path.resolve(process.env.BRASS_LEDGER_WEB_DIST_DIR)
-  : resolveExistingPath(["../../../web/dist", "../../web/dist"]);
+  : resolveExistingPath(["../web", "../../../web/dist", "../../web/dist"]);
 const webIndexPath = path.join(webDistDir, "index.html");
+const kestrelIndexPath = path.join(webDistDir, "kestrel/index.html");
+if (playtestOnly) {
+  if (!existsSync(kestrelIndexPath)) throw new Error("The Kestrel Strait download is incomplete. Extract the whole folder before playing.");
+  // Limit the offline launch to this campaign. Match the registered route so
+  // query strings and encoded paths can never expose the V1 save endpoints.
+  app.addHook("onRequest", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (route.startsWith("/api/") && route !== "/api/health" && !route.startsWith("/api/kestrel/")) {
+      return reply.callNotFound();
+    }
+  });
+}
+// Standalone Vite provides its own shell during split development. Desktop
+// packages supply a web directory explicitly and opt in by including the page.
+if (existsSync(kestrelIndexPath) || process.argv.includes("--vite")) {
+  await app.register(registerKestrel, { prefix: "/api/kestrel", directory: dataDir });
+}
 const sessionIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sessionLocks = new Map<string, Promise<unknown>>();
 
@@ -182,6 +205,7 @@ async function sendStaticFile(reply: FastifyReply, filePath: string) {
 }
 
 async function serveClientShell(reply: FastifyReply) {
+  if (playtestOnly) return reply.redirect("/kestrel/");
   try {
     return await sendStaticFile(reply, webIndexPath);
   } catch {
@@ -452,6 +476,13 @@ function parseHeadlessRunBody(body: unknown) {
 }
 
 app.get("/", { config: { cors: { origin: true } } }, async (_request, reply) => serveClientShell(reply));
+
+if (existsSync(kestrelIndexPath)) {
+  for (const route of ["/kestrel", "/kestrel/"]) {
+    app.get(route, { config: { cors: { origin: true } } }, async (_request, reply) =>
+      sendStaticFile(reply, kestrelIndexPath));
+  }
+}
 
 app.get("/api/health", async () => ({ ok: true }));
 
