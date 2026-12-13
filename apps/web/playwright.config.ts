@@ -11,6 +11,7 @@ const saveDir = mkdtempSync(path.join(tmpdir(), "brass-ledger-e2e-"));
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/kestrel-environment.ts",
   timeout: 30_000,
   fullyParallel: false,
   workers: 1,
@@ -20,6 +21,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {},
   },
   projects: [
     {

@@ -1,0 +1,37 @@
+BRASS LEDGER
+KESTREL STRAIT
+Private playable alpha
+
+Start the game
+
+Unzip the whole folder first. The Windows, Mac and Linux downloads include the runtime. The smaller portable download requires Node.js 22 or newer.
+
+Windows
+Double-click Play Kestrel.cmd.
+
+Mac
+Double-click Play Kestrel.command.
+
+Linux
+From a terminal in this folder, run sh "Play Kestrel.command".
+
+Portable download
+From this folder, run node play.mjs.
+
+These are unsigned playtest builds. If your operating system blocks the launcher, the portable download also works with an installed copy of Node.js.
+
+In your browser
+
+The game opens at http://127.0.0.1:4318/kestrel/ on this computer. If it does not open automatically, paste that address into your browser. Keep the launcher running while you play. The game works offline.
+
+Select Begin campaign. Give your staff four instructions, then review their orders. Each turn you can change two orders or leave everything to the staff. Review orders lets you check costs and make changes before committing. On the sixth turn, choose your final response.
+
+Returning to a campaign
+
+Issued orders save automatically on this computer. Drafts last until you leave the screen. Use the same browser profile and address to return. Private browsing or clearing browser data can remove the links to your campaigns. Each new campaign has its own save.
+
+After the final decision, Save replay downloads a record of your campaign. Use Campaigns & replays to open that file on another machine running this same build. The record contains the full story, including the opponent’s hidden history. Opening it creates a separate completed record.
+
+To quit, close the game tab and press Ctrl+C in the launch window. You can reopen the game at any time.
+
+This alpha is for playtesting. Local saves from earlier prototypes are incompatible. No account, uploads or internet connection are required to play.

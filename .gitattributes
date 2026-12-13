@@ -27,3 +27,7 @@
 # .gitattributes governs the INDEX. It does not retro-fix a working tree that
 # predates the rule -- run `git add --renormalize .` for that.
 .claude/**/*.md text eol=lf
+
+# Keep the alpha launchers native on each target.
+scripts/kestrel/*.command text eol=lf
+scripts/kestrel/*.cmd text eol=crlf

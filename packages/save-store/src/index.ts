@@ -1,9 +1,9 @@
-import { access, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-import { gameSessionSchema, type GameSession } from "@brass-ledger/shared";
+import { gameSessionSchema, kestrelStorageSchema, type GameSession, type V2Session } from "@brass-ledger/shared";
 import { lock as acquireFileLock } from "proper-lockfile";
 
 import { migrateSessionPayload } from "./migrations.js";
@@ -397,4 +397,85 @@ export function resolveSaveDirWithMigration(legacyCandidates: string[]): string 
 
 export function isSaveStoreError(error: unknown): boolean {
   return isStorageError(error);
+}
+
+/**
+ * Isolated V2 archives use opaque local handles. The portable archive keeps its
+ * deterministic ID across CLI and browser, and can never choose a filesystem path.
+ * The server verifies the game history before reading a view or writing a successor.
+ */
+export function createKestrelSaveStore(saveDir: string) {
+  const directory = path.resolve(saveDir, "kestrel");
+
+  async function destination(id: string) {
+    const file = sessionPath(directory, id);
+    try {
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      if (!(await lstat(directory)).isDirectory()) throw new Error("Invalid campaign directory.");
+    } catch (error) {
+      throw new SaveStoreIOError("open", id, { cause: error });
+    }
+    return file;
+  }
+
+  async function read(id: string): Promise<V2Session> {
+    const file = await destination(id);
+    let text: string;
+    try {
+      if (!(await lstat(file)).isFile()) throw new SaveStoreCorruptError(id);
+      const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      try {
+        text = await handle.readFile("utf8");
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      if (isErrno(error, "ENOENT")) throw new SessionNotFoundError(id);
+      if (isStorageError(error)) throw error;
+      throw new SaveStoreIOError("read", id, { cause: error });
+    }
+    try {
+      const saved = kestrelStorageSchema.parse(JSON.parse(text));
+      if (saved.id !== id) throw new Error("Campaign handle mismatch.");
+      return saved.session;
+    } catch (error) {
+      throw new SaveStoreCorruptError(id, undefined, { cause: error });
+    }
+  }
+
+  async function put(file: string, id: string, session: V2Session) {
+    const record = kestrelStorageSchema.parse({ id, session });
+    const temporary = `${file}.${crypto.randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, JSON.stringify(record), { flag: "wx", mode: 0o600 });
+      await rename(temporary, file);
+    } catch (error) {
+      if (!isErrno(error, "EEXIST")) await rm(temporary, { force: true }).catch(() => undefined);
+      throw new SaveStoreIOError("write", id, { cause: error });
+    }
+  }
+
+  return {
+    read,
+    async create(session: V2Session) {
+      const id = crypto.randomUUID();
+      const file = await destination(id);
+      await withSessionLock(file, id, async () => {
+        if (await destinationExists(file, id)) throw new SessionExistsError(id);
+        await put(file, id, session);
+      });
+      return id;
+    },
+    async advance(id: string, expected: V2Session, next: V2Session) {
+      const file = await destination(id);
+      await withSessionLock(file, id, async () => {
+        const current = await read(id);
+        if (expected.revision !== current.revision || expected.finalStateDigest !== current.finalStateDigest
+          || next.initialStateDigest !== current.initialStateDigest || next.revision <= current.revision) {
+          throw new RevisionMismatchError(expected.revision, current.revision);
+        }
+        await put(file, id, next);
+      });
+    },
+  };
 }

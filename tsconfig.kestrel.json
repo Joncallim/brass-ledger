@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
+    "noEmit": true
+  },
+  "include": [
+    "packages/headless/src/lab/**/*.ts",
+    "packages/headless/src/v2-lab.test.ts",
+    "packages/headless/src/kestrel*.ts",
+    "apps/cli/src/kestrel.ts",
+    "apps/cli/test/kestrel*.ts",
+    "apps/server/src/kestrel*.ts",
+    "apps/web/src/kestrel/**/*",
+    "apps/web/test/kestrel*.tsx",
+    "apps/web/e2e/kestrel*.ts",
+    "apps/web/playwright.config.ts",
+    "apps/web/vite.config.ts"
+  ]
+}

@@ -15,6 +15,9 @@ packages/shared/src/index.d.ts
 
 # Release artifact
 release/
+kestrel-release/
+kestrel-release-staging/
+kestrel-release-backup/
 
 # Playwright e2e artifacts
 apps/web/test-results/
