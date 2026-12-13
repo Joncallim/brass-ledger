@@ -9,6 +9,18 @@ import { campaignPosition, orderDescription } from "./kestrel-window";
 
 type Content = ReturnType<typeof resolveKestrelContent>;
 
+function describeChoices(entry: V2CommandSetLedgerEntry, ids: string[], content: Content) {
+  const groups = new Map<string, string[]>();
+  for (const { orderId, disposition } of entry.finalOrders) {
+    if (!orderId || !ids.includes(orderId)) continue;
+    const actor = disposition === "delegate" ? "staff" : "you";
+    const choices = groups.get(actor) ?? [];
+    choices.push(`“${orderDescription(content, orderId)[0]}”`);
+    groups.set(actor, choices);
+  }
+  return Array.from(groups, ([actor, choices]) => `${actor} chose ${choices.join(" and ")}`).join(" and ");
+}
+
 function describesReserveOffset(entry: V2CommandSetLedgerEntry) {
   const has = (id: string) => entry.finalOrders.some(order => order.orderId === id);
   return has("emergency-consolidation") && (has("visible-reinforce-beacon")
@@ -32,11 +44,18 @@ export function draftNotices(entry: V2CommandSetLedgerEntry) {
   if (has("reroute-and-monitor") && has("joint-non-attributive-warning")) {
     notices.push("The joint warning offsets the strain on the partnership. Ships still face a detour.");
   }
+  if (has("visible-patrol-surge") && has("joint-non-attributive-warning") && before.consultationPromise !== "active") {
+    notices.push("The joint warning reassures the partner. Without the fast channel from turn 1, it cannot coordinate this patrol.");
+  }
   if (after.latticeInvestment.state === "unreachable" && before.latticeInvestment.state === "on-track") {
     notices.push("This is the last chance to keep Lattice on schedule. Releasing the team closes it for this campaign.");
   }
   if (before.consultationPromise === "active" && after.consultationPromise === "breached") {
-    notices.push("These orders break your promise to consult the partner.");
+    if (has("visible-patrol-surge")) {
+      notices.push(has("public-accusation")
+        ? "The patrol would go ahead without a joint warning. Both the patrol and your public accusation break your promise to consult the partner."
+        : "Sending the patrol without a joint warning would break your promise to consult the partner.");
+    } else notices.push("These orders break your promise to consult the partner.");
   }
   if (before.liaisonObligation === "active" && after.liaisonObligation === "breached") notices.push("Acting first breaks the liaison agreement.");
   if (before.partnerConsent !== "withdrawn" && after.partnerConsent === "withdrawn") notices.push("The partner will withdraw access.");
@@ -58,9 +77,7 @@ export function consequence(
   const find = (id: string) => entry.finalOrders.find((order) => order.orderId === id);
   const owner = (id: string) => find(id)?.disposition === "delegate" ? "Staff" : "You";
   const signature = (id: string) => `${owner(id)} · ${orderDescription(content, id)[0]}`;
-  const responsibility = (ids: string[]) => [...new Set(ids)].map(id =>
-    (owner(id) === "Staff" ? "staff" : "you") + " chose “" + orderDescription(content, id)[0] + "”"
-  ).join(" and ");
+  const responsibility = (ids: string[]) => describeChoices(entry, ids, content);
   const orders = entry.finalOrders.map((order) => order.orderId ? signature(order.orderId) : "Deferred");
   const changes: string[] = [];
   let headline = "";
@@ -68,10 +85,17 @@ export function consequence(
     if (!headline) headline = line;
     else changes.push(line);
   };
+  const patrolBreach = before.consultationPromise === "active" && after.consultationPromise === "breached"
+    && !!find("visible-patrol-surge");
   if (after.consultationPromise !== before.consultationPromise) {
     const reason = facts.find((fact) => fact.stateField === "consultationPromise")!.sourceOrderIds[0]!;
     if (after.consultationPromise === "active") story(`${owner(reason)} opened a fast channel. The partner expects consultation before a major show of force or a public accusation.`);
-    if (after.consultationPromise === "breached" && cycle !== 5) story(`${owner(reason)} chose “${orderDescription(content, reason)[0]}”. That broke the consultation promise and closed the fast channel.`);
+    if (patrolBreach) {
+      const cause = find("public-accusation") ? "The patrol and your public accusation" : "That";
+      story(`${owner("visible-patrol-surge")} sent the patrol without a joint warning. ${cause} broke the consultation promise and closed the fast channel.`);
+    } else if (after.consultationPromise === "breached" && cycle !== 5) {
+      story(`${owner(reason)} chose “${orderDescription(content, reason)[0]}”. That broke the consultation promise and closed the fast channel.`);
+    }
     if (after.consultationPromise === "honoured") story(`${owner(reason)} kept the consultation promise.`);
   }
   if (before.liaisonObligation !== after.liaisonObligation) {
@@ -101,6 +125,8 @@ export function consequence(
   if (find("visible-patrol-surge")) {
     const coordinated = facts.some((fact) => fact.stateField === "partnerConsent" && fact.contributionRef === "0" && fact.sourceOrderIds.includes("visible-patrol-surge"));
     story(coordinated ? "The fast channel and joint warning brought the partner into the patrol. Shipping delays were limited."
+      : patrolBreach ? "The patrol limited shipping delays."
+      : find("joint-non-attributive-warning") ? "The patrol limited shipping delays. The joint warning reassured the partner, but coordination needed a fast channel from turn 1."
       : "The patrol limited shipping delays, but it went ahead without the partner’s agreement.");
   }
   if (find("public-accusation")) story("You publicly accused Ravellan over Intelligence’s objection. The partner lost confidence in us.");
@@ -169,9 +195,7 @@ export function debriefFor(session: V2Session, windows: V2CampaignWindow[], cont
   const response = final.terminalCommand.route;
   const entries = session.actionLedger.filter((entry) => entry.kind === "command-set");
   const recap: string[] = [];
-  const actions = (entry: V2CommandSetLedgerEntry, ids: string[]) => entry.finalOrders
-    .filter(({ orderId }) => orderId && ids.includes(orderId))
-    .map(({ orderId, disposition }) => `${disposition === "delegate" ? "staff" : "you"} chose “${orderDescription(content, orderId!)[0]}”`).join(" and ");
+  const actions = (entry: V2CommandSetLedgerEntry, ids: string[]) => describeChoices(entry, ids, content);
   const defence = entries.find((entry) => entry.preState.campaign.beaconPreparation !== entry.postState.campaign.beaconPreparation);
   const last = entries.at(-1)!;
   if (!defence) recap.push("Beacon faced the confrontation with its routine watch and no prepared defence plan.");
@@ -188,7 +212,11 @@ export function debriefFor(session: V2Session, windows: V2CampaignWindow[], cont
   const broken = entries.find(({ preState, postState }) => preState.campaign.consultationPromise === "active" && postState.campaign.consultationPromise === "breached");
   const political = actions(last, ["honour-consultation", "political-concession", "act-then-inform"]);
   const breach = broken && actions(broken, ["public-accusation", "visible-patrol-surge", "press-visible-advantage", "act-then-inform"]);
-  const promise = broken && broken !== last ? `On turn ${broken.commandSet.cycle}, ${breach}. That broke the consultation promise made on turn 1. `
+  const uncoordinated = broken?.finalOrders.some(order => order.orderId === "visible-patrol-surge");
+  const accusation = broken?.finalOrders.some(order => order.orderId === "public-accusation");
+  const cause = !uncoordinated ? "That" : accusation
+    ? "The patrol went ahead without a joint warning. Both decisions" : "Sending the patrol without a joint warning";
+  const promise = broken && broken !== last ? `On turn ${broken.commandSet.cycle}, ${breach}. ${cause} broke the consultation promise made on turn 1. `
     : after.consultationPromise === "honoured" ? "The consultation promise made on turn 1 was kept. " : "";
   const lastBreach = broken === last ? "That broke the consultation promise made on turn 1. " : "";
   const cooperation = {

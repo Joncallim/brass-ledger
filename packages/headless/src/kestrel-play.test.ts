@@ -145,3 +145,34 @@ test("the last turn names an order once, explains offsetting reserve effects and
   assert.doesNotMatch(JSON.stringify(early.consequences), /We met our commitments/);
   assert.match(early.debrief.recap.join(" "), /broke the consultation promise made on turn 1.*still withheld access/);
 });
+
+test("the same patrol can keep or break a promise, and a joint warning alone never creates a fast channel", async () => {
+  const patrol = async (promise: boolean, statement: string) => {
+    const start = startKestrelCampaign({ content, seed: "harbor-oath-13", intent });
+    const first = readKestrelCampaign(start, content).windows[0]!;
+    const after = submitKestrelOrders(start, content, {
+      ...draft(first, [promise ? "formal-consultation-agreement" : "informal-liaison"]),
+      cycle: 1, expectedRevision: first.revision,
+    });
+    const second = readKestrelCampaign(after, content).windows[1]!;
+    const orders = { ...draft(second, ["visible-patrol-surge", statement]), cycle: 2, expectedRevision: second.revision };
+    const review = reviewKestrelOrders(after, content, orders);
+    assert.ok(review.valid);
+    const played = readKestrelCampaign(submitKestrelOrders(after, content, orders), content);
+    const result = played.consequences.at(-1)!;
+    return { notices: review.notices.join(" "), headline: result.headline, details: result.changes.join(" "), position: played.windows[2]!.position };
+  };
+  const together = await patrol(true, "joint-non-attributive-warning");
+  assert.equal(together.position.consultationPromise, "active");
+  assert.match(together.headline, /fast channel and joint warning/);
+  const alone = await patrol(false, "joint-non-attributive-warning");
+  assert.match(alone.notices, /Without the fast channel/);
+  assert.match(alone.headline, /coordination needed a fast channel/);
+  const accused = await patrol(true, "public-accusation");
+  assert.equal(accused.position.consultationPromise, "breached");
+  assert.match(accused.headline, /without a joint warning.*patrol and your public accusation broke/);
+  assert.match(accused.details, /cooperative to conditional because you chose “Send a visible patrol” and “Accuse Ravellan publicly”/);
+  const silent = await patrol(true, "remain-silent");
+  assert.match(silent.headline, /without a joint warning.*broke/);
+  assert.doesNotMatch(silent.notices + silent.headline, /public accusation/);
+});

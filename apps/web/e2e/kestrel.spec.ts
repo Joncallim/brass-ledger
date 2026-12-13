@@ -490,12 +490,12 @@ test("an accusation is a deliberate personal order and the breach survives later
   await change(page, "c2-public-posture", "Accuse Ravellan publicly");
   await expect(issue(page, "c2-public-posture")).toContainText("Intelligence objects");
   await button(page, "Review orders").click();
-  await expect(page.getByRole("dialog")).toContainText("break your promise");
+  await expect(page.getByRole("dialog")).toContainText("Both the patrol and your public accusation break your promise");
   await button(page, "Edit").click();
   const second = await commit(page);
   expect(second.body.dispositions).toContainEqual({ issueId: "c2-public-posture", kind: "intervene", orderId: "public-accusation" });
   expect(second.view.play.windows[2].position).toMatchObject({ consultationPromise: "breached", partnerConsent: "conditional" });
-  await expect(page.locator(".account")).toContainText("broke the consultation promise");
+  await expect(page.locator(".account")).toContainText("without a joint warning. The patrol and your public accusation broke the consultation promise");
   await advance(page);
   await change(page, "c3-partner-reassurance", "Reassure the partner");
   const third = await commit(page);
